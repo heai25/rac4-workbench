@@ -815,6 +815,14 @@ impl App {
                 self.agent_run(&py, &tool, &repo, &format!("--lookup-struct {q}"));
             }
         });
+        ui.horizontal(|ui| {
+            ui.label("Exemplars for:");
+            ui.monospace(self.try_func.trim());
+            let f = self.try_func.trim().to_string();
+            if ui.button("Show").clicked() && !f.is_empty() {
+                self.agent_run(&py, &tool, &repo, &format!("--exemplars {f}"));
+            }
+        });
         ui.label(
             RichText::new(
                 "rac4-decomp agent: discover -> decode -> draft C -> verify (tools/try_func.py) -> \
