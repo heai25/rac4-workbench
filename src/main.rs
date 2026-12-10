@@ -1530,6 +1530,63 @@ impl App {
             }
             ui.label(RichText::new("the same code must land at the same percentages on both discs; a gap is a PAL-only path").weak());
         }
+        if let Some(p) = self.pal.clone() {
+            ui.separator();
+            ui.label(RichText::new("Matched functions: US vs PAL").strong());
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("us").monospace().small());
+                ui.add(
+                    egui::ProgressBar::new(
+                        (r.overall.matched_functions as f64 / r.overall.total_functions.max(1) as f64) as f32,
+                    )
+                    .text(format!(
+                        "{} / {}",
+                        r.overall.matched_functions, r.overall.total_functions
+                    )),
+                );
+            });
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("pal").monospace().small());
+                ui.add(
+                    egui::ProgressBar::new(
+                        (p.overall.matched_functions as f64 / p.overall.total_functions.max(1) as f64) as f32,
+                    )
+                    .text(format!(
+                        "{} / {}",
+                        p.overall.matched_functions, p.overall.total_functions
+                    )),
+                );
+            });
+        }
+        if !self.levels.is_empty() {
+            ui.separator();
+            let tm: usize = self.levels.iter().map(|l| l.matched).sum();
+            let tt: usize = self.levels.iter().map(|l| l.total).sum();
+            ui.label(
+                RichText::new(format!(
+                    "Level inventory — {:.1}% of discovered functions have source",
+                    100.0 * tm as f64 / tt.max(1) as f64
+                ))
+                .strong(),
+            );
+            ui.add(
+                egui::ProgressBar::new((tm as f64 / tt.max(1) as f64) as f32)
+                    .text(format!("{} of {} matched, {} open", tm, tt, tt - tm)),
+            );
+            egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+                for l in &self.levels {
+                    ui.horizontal(|ui| {
+                        ui.label(
+                            RichText::new(format!("{:4} {:34}", l.id, l.name)).monospace().small(),
+                        );
+                        ui.add(
+                            egui::ProgressBar::new((l.matched as f64 / l.total.max(1) as f64) as f32)
+                                .text(format!("{}/{}", l.matched, l.total)),
+                        );
+                    });
+                }
+            });
+        }
     }
 
     fn levels_tab(&mut self, ui: &mut egui::Ui) {
