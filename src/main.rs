@@ -66,6 +66,7 @@ enum Tab {
     Setup,
     Progress,
     Functions,
+    Levels,
     Try,
     Waves,
     Claims,
@@ -87,6 +88,17 @@ struct GhidraFn {
     struct_hash: String,
 }
 
+/// One Ratchet: Deadlocked level and its decomp coverage: how many functions the
+/// level carries (a shared function counts toward every level it lists) and how
+/// many of those already have a `.c` in `src/overlays`.
+struct LevelRow {
+    id: String,     // L00
+    name: String,   // directory, e.g. campaign/1_dreadzone_station
+    text_size: u64, // overlay text size from config/overlays.tsv
+    total: usize,   // functions the level carries
+    matched: usize, // of those, the ones with source
+}
+
 struct App {
     s: Settings,
     saved: Settings,
@@ -102,6 +114,13 @@ struct App {
     rows_gen: u64,
     report: Option<Report>,
     pal: Option<Report>,
+    levels: Vec<LevelRow>,
+    // Levels tab: per-level discovered-function drill-down (clean Ghidra sweep)
+    lv_sel: Option<String>,
+    lv_cache: std::collections::HashMap<String, Vec<GhidraFn>>,
+    lv_text: String,
+    lv_page: usize,
+    lv_disc: Option<usize>,
     waves: Vec<Wave>,
     checks: Vec<Check>,
     // function browser
@@ -175,6 +194,12 @@ impl App {
             rows_gen: 0,
             report: None,
             pal: None,
+            levels: Vec::new(),
+            lv_sel: None,
+            lv_cache: std::collections::HashMap::new(),
+            lv_text: String::new(),
+            lv_page: 0,
+            lv_disc: None,
             waves: Vec::new(),
             s,
             f_text: String::new(),
@@ -348,6 +373,7 @@ impl App {
         let root = settings::repo(&self.s);
         self.report = repo::parse_report(&root.join("progress").join("report.json"));
         self.pal = repo::parse_report(&root.join("progress").join("pal").join("report.json"));
+        self.levels = compute_levels(&root, &self.s.sweep_dir, &self.s.version);
         self.waves = repo::waves(&root);
         self.claim_list = claims_of(&root);
         if self.wave_name.is_empty() {
@@ -1434,6 +1460,156 @@ impl App {
         }
     }
 
+    fn levels_tab(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal(|ui| {
+            if ui.button("Rescan").clicked() {
+                self.refresh();
+            }
+            ui.label(
+                RichText::new(
+                    "Level map — every Ratchet: Deadlocked level and how much of it is decompiled. \
+                     'open' = functions the level carries that have no source yet (shared functions count per level).",
+                )
+                .weak(),
+            );
+        });
+        if self.levels.is_empty() {
+            ui.label("No levels found — check the repo folder on the Setup tab, then Rescan.");
+            return;
+        }
+        if self.lv_disc.is_none() {
+            let base = std::path::Path::new(&self.s.sweep_dir);
+            let p = base.join(format!("inventory_{}_levels.tsv", self.s.version));
+            let p = if p.is_file() { p } else { base.join("inventory_pal_levels.tsv") };
+            self.lv_disc = std::fs::read_to_string(p)
+                .ok()
+                .map(|t| t.lines().filter(|l| !l.starts_with('#') && !l.trim().is_empty()).count());
+        }
+        let dark = ui.visuals().dark_mode;
+        let tot: usize = self.levels.iter().map(|l| l.total).sum();
+        let mat: usize = self.levels.iter().map(|l| l.matched).sum();
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(format!("{} levels", self.levels.len())).strong());
+            ui.label(
+                RichText::new(format!(
+                    "functions {} matched / {} total ({} open)",
+                    mat,
+                    tot,
+                    tot.saturating_sub(mat)
+                ))
+                .strong(),
+            );
+            ui.add(
+                egui::ProgressBar::new(if tot > 0 { mat as f32 / tot as f32 } else { 0.0 })
+                    .fill(Level::Verdict.color(dark)),
+            );
+            if let Some(d) = self.lv_disc {
+                ui.label(RichText::new(format!("· {} discovered (inventory)", d)).strong());
+            }
+        });
+        ui.separator();
+        header(ui, &[(6, "level"), (42, "directory"), (9, "text"), (8, "funcs"), (8, "match"), (8, "open"), (6, "%")]);
+        egui::ScrollArea::vertical().max_height(300.0).auto_shrink([false, false]).show(ui, |ui| {
+            for l in &self.levels {
+                let open = l.total.saturating_sub(l.matched);
+                let pct = if l.total > 0 { 100.0 * l.matched as f64 / l.total as f64 } else { 0.0 };
+                ui.horizontal(|ui| {
+                    ui.label(
+                        RichText::new(format!(
+                            "{:<6} {:<42} {:>8} {:>7} {:>7} {:>7} {:>5.1}%",
+                            l.id,
+                            l.name,
+                            repo::fmt_bytes(l.text_size),
+                            l.total,
+                            l.matched,
+                            open,
+                            pct
+                        ))
+                        .monospace()
+                        .small(),
+                    );
+                    ui.add(
+                        egui::ProgressBar::new(if l.total > 0 { l.matched as f32 / l.total as f32 } else { 0.0 })
+                            .desired_width(90.0)
+                            .fill(if open == 0 { Level::Verdict.color(dark) } else { Level::Warn.color(dark) }),
+                    );
+                    if ui.button("list").clicked() {
+                        self.lv_sel = Some(l.id.clone());
+                        self.lv_page = 0;
+                    }
+                });
+            }
+        });
+        ui.separator();
+        let dir = self.s.sweep_dir.clone();
+        let ver = self.s.version.clone();
+        ui.horizontal(|ui| {
+            ui.label(RichText::new("discovered functions").strong());
+            ui.add(
+                egui::TextEdit::singleline(&mut self.lv_text)
+                    .hint_text("filter name / addr…")
+                    .desired_width(180.0),
+            );
+            match &self.lv_sel {
+                Some(id) => ui.label(RichText::new(format!("{} — full inventory (tools/inventory rules), {}", id, dir)).weak()),
+                None => ui.label(
+                    RichText::new("press 'list' on a level row to show every function the sweep discovered for it").weak(),
+                ),
+            };
+        });
+        if let Some(id) = self.lv_sel.clone() {
+            let all = self.lv_cache.entry(id.clone()).or_insert_with(|| load_sweep(&dir, &ver, &id));
+            let q = self.lv_text.trim().to_lowercase();
+            let idx: Vec<usize> = all
+                .iter()
+                .enumerate()
+                .filter(|(_, f)| {
+                    q.is_empty() || f.name.to_lowercase().contains(&q) || f.start.to_lowercase().contains(&q)
+                })
+                .map(|(i, _)| i)
+                .collect();
+            let page = 200usize;
+            let pages = (idx.len() + page - 1) / page;
+            if self.lv_page >= pages {
+                self.lv_page = pages.saturating_sub(1);
+            }
+            ui.horizontal(|ui| {
+                if ui.button("<").clicked() {
+                    self.lv_page = self.lv_page.saturating_sub(1);
+                }
+                ui.label(format!("page {} / {} · {} discovered", self.lv_page + 1, pages.max(1), idx.len()));
+                if ui.button(">").clicked() {
+                    self.lv_page = (self.lv_page + 1).min(pages.saturating_sub(1));
+                }
+            });
+            if idx.is_empty() {
+                ui.label(
+                    RichText::new(if all.is_empty() {
+                        format!("no inventory or clean sweep for {} in {} (run level_inventory.py / clean_sweep.py first)", id, dir)
+                    } else {
+                        "no functions match the filter".to_string()
+                    })
+                    .weak(),
+                );
+            } else {
+                header(ui, &[(22, "name"), (10, "start"), (10, "end"), (8, "size"), (18, "kind / struct")]);
+                egui::ScrollArea::vertical().max_height(240.0).show(ui, |ui| {
+                    for &i in idx.iter().skip(self.lv_page * page).take(page) {
+                        let f = &all[i];
+                        ui.label(
+                            RichText::new(format!(
+                                "{:<22} {:>10} {:>10} {:>8}  {}",
+                                f.name, f.start, f.end, f.size, f.struct_hash
+                            ))
+                            .monospace()
+                            .small(),
+                        );
+                    }
+                });
+            }
+        }
+    }
+
     fn functions_tab(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
             ui.add(egui::TextEdit::singleline(&mut self.f_text).hint_text("filter name…").desired_width(190.0));
@@ -2255,6 +2431,227 @@ fn list(a: &[&str]) -> Vec<String> {
     a.iter().map(|s| s.to_string()).collect()
 }
 
+/// Map every Ratchet: Deadlocked level to its decomp coverage. Reads
+/// `config/overlays.tsv` for the level list, `config/overlay_functions.tsv` for
+/// which functions each level carries (the `levels` column — a shared function
+/// counts toward every level it lists), and scans `src/overlays` for the `.c`
+/// files that already exist. One row per level; open = total - matched. When
+/// the full per-level inventory TSV exists in `sweep_dir`, that is the
+/// denominator instead: total = every discovered function of the level.
+fn compute_levels(root: &Path, sweep_dir: &str, ver: &str) -> Vec<LevelRow> {
+    // every .c stem under src/overlays (shared/ included), lowercased
+    let mut matched: std::collections::HashSet<String> = std::collections::HashSet::new();
+    fn walk_c(dir: &Path, set: &mut std::collections::HashSet<String>) {
+        let Ok(rd) = std::fs::read_dir(dir) else { return };
+        for e in rd.flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                walk_c(&p, set);
+            } else if p.extension().map(|x| x.eq_ignore_ascii_case("c")).unwrap_or(false) {
+                if let Some(stem) = p.file_stem() {
+                    set.insert(stem.to_string_lossy().to_lowercase());
+                }
+            }
+        }
+    }
+    walk_c(&root.join("src").join("overlays"), &mut matched);
+
+    // the full per-level inventory (tools/inventory.py rules over the level
+    // ELFs) is the denominator when its TSV exists: total = every discovered
+    // function of the level, matched = those that already have a .c
+    let mut inv_total: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+    let mut inv_mat: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+    let other = if ver == "pal" { "us" } else { "pal" };
+    let inv_us = std::path::Path::new(sweep_dir).join(format!("inventory_{}_levels.tsv", ver));
+    let have_us = inv_us.is_file();
+    let inv_ver = if have_us { ver.to_string() } else { other.to_string() };
+    let p = if have_us {
+        inv_us
+    } else {
+        std::path::Path::new(sweep_dir).join(format!("inventory_{}_levels.tsv", other))
+    };
+    // authoritative per-level matched addresses: the repo's match map says which
+    // functions' C builds to this disc's bytes (places: level_NN:sec:addr:size)
+    let mut matched_addr: std::collections::HashMap<String, std::collections::HashSet<u64>> =
+        std::collections::HashMap::new();
+    if let Ok(txt) = std::fs::read_to_string(root.join("config").join(&inv_ver).join("map.tsv")) {
+        for line in txt.lines() {
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let cols: Vec<&str> = line.split('\t').collect();
+            if cols.len() < 5 || cols[2] != "match" {
+                continue;
+            }
+            for place in cols[4].split(',') {
+                let f: Vec<&str> = place.split(':').collect();
+                if f.len() < 3 || !f[0].starts_with("level_") || f[1] != ".text" {
+                    continue;
+                }
+                if let Ok(addr) = u64::from_str_radix(f[2], 16) {
+                    matched_addr.entry(f[0].to_string()).or_default().insert(addr);
+                }
+            }
+        }
+    }
+    let mut have_inv = false;
+    if let Ok(txt) = std::fs::read_to_string(&p) {
+        for line in txt.lines() {
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let cols: Vec<&str> = line.split('\t').collect();
+            if cols.len() < 5 || cols[1] != ".text" {
+                continue;
+            }
+            let lv = cols[0].to_string();
+            let addr = u64::from_str_radix(cols[2], 16).unwrap_or(u64::MAX);
+            *inv_total.entry(lv.clone()).or_insert(0) += 1;
+            if matched_addr
+                .get(&format!("level_{}", &lv[1..]))
+                .is_some_and(|s| s.contains(&addr))
+            {
+                *inv_mat.entry(lv).or_insert(0) += 1;
+            }
+        }
+        have_inv = true;
+    }
+
+    // one pass over overlay_functions.tsv: per-level totals and matched counts
+    let mut total: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+    let mut mat: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+    if let Ok(txt) = std::fs::read_to_string(root.join("config").join("overlay_functions.tsv")) {
+        for line in txt.lines() {
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let cols: Vec<&str> = line.split('\t').collect();
+            if cols.len() < 5 {
+                continue;
+            }
+            let base = cols[0].strip_prefix("func_").unwrap_or(cols[0]).to_lowercase();
+            let is_m = matched.contains(&base);
+            for lev in cols[4].split(',') {
+                let lev = lev.trim();
+                if lev.is_empty() {
+                    continue;
+                }
+                *total.entry(lev.to_string()).or_insert(0) += 1;
+                if is_m {
+                    *mat.entry(lev.to_string()).or_insert(0) += 1;
+                }
+            }
+        }
+    }
+
+    // one row per level listed in overlays.tsv
+    let mut rows = Vec::new();
+    if let Ok(txt) = std::fs::read_to_string(root.join("config").join("overlays.tsv")) {
+        for line in txt.lines() {
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let cols: Vec<&str> = line.split('\t').collect();
+            if cols.len() < 4 {
+                continue;
+            }
+            let id = cols[0].trim();
+            let text_size = u64::from_str_radix(cols[3].trim().trim_start_matches("0x"), 16).unwrap_or(0);
+            rows.push(LevelRow {
+                id: id.to_string(),
+                name: cols[1].trim().to_string(),
+                text_size,
+                total: if have_inv {
+                    *inv_total.get(id).unwrap_or(&0)
+                } else {
+                    *total.get(id).unwrap_or(&0)
+                },
+                matched: if have_inv {
+                    *inv_mat.get(id).unwrap_or(&0)
+                } else {
+                    *mat.get(id).unwrap_or(&0)
+                },
+            });
+        }
+    }
+    rows
+}
+
+/// Load one level's full function inventory. Prefers the repo-proven discovery
+/// (`inventory_<ver>_levels.tsv`, the tools/inventory.py rules applied to the
+/// level ELFs — ~99% of .text); falls back to the Ghidra clean-sweep TSVs when
+/// the inventory file is absent. Empty when neither exists.
+fn load_sweep(dir: &str, ver: &str, id: &str) -> Vec<GhidraFn> {
+    // the inventory whose file actually exists: configured version first, then
+    // the other one, then the Ghidra clean sweep below
+    let other = if ver == "pal" { "us" } else { "pal" };
+    let inv_path = std::path::Path::new(dir).join(format!("inventory_{}_levels.tsv", ver));
+    let inv_path = if inv_path.is_file() {
+        inv_path
+    } else {
+        std::path::Path::new(dir).join(format!("inventory_{}_levels.tsv", other))
+    };
+    if let Ok(txt) = std::fs::read_to_string(&inv_path) {
+        let head = format!("{}\t", id);
+        let mut out = Vec::new();
+        for line in txt.lines() {
+            if line.starts_with('#') || !line.starts_with(&head) {
+                continue;
+            }
+            let cols: Vec<&str> = line.split('\t').collect();
+            if cols.len() < 5 {
+                continue;
+            }
+            let start = u64::from_str_radix(cols[2], 16).unwrap_or(0);
+            let size: u64 = cols[3].parse().unwrap_or(0);
+            out.push(GhidraFn {
+                name: format!("func_{}_{}", id, cols[2]),
+                start: cols[2].to_string(),
+                end: format!("{:08X}", start.saturating_add(size)),
+                size,
+                struct_hash: cols[4].to_string(),
+            });
+        }
+        if !out.is_empty() {
+            return out;
+        }
+    }
+    let num = id.strip_prefix('L').unwrap_or(id);
+    let prefix = format!("functions_{:0>2}_", num);
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    let mut path: Option<std::path::PathBuf> = None;
+    for e in rd.flatten() {
+        let n = e.file_name().to_string_lossy().to_string();
+        if n.starts_with(&prefix) && n.ends_with(".clean.tsv") {
+            path = Some(e.path());
+            break;
+        }
+    }
+    let Some(p) = path else {
+        return Vec::new();
+    };
+    let Ok(txt) = std::fs::read_to_string(p) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for line in txt.lines() {
+        let cols: Vec<&str> = line.split('\t').collect();
+        if cols.len() < 4 {
+            continue;
+        }
+        out.push(GhidraFn {
+            name: cols[0].to_string(),
+            start: cols[1].to_string(),
+            end: cols[2].to_string(),
+            size: cols[3].parse().unwrap_or(0),
+            struct_hash: cols.get(4).copied().unwrap_or("").to_string(),
+        });
+    }
+    out
+}
+
 fn header(ui: &mut egui::Ui, cols: &[(usize, &str)]) {
     let mut s = String::new();
     for (w, name) in cols {
@@ -2625,6 +3022,7 @@ impl eframe::App for App {
                 ui.selectable_value(&mut self.tab, Tab::Setup, "Setup & build");
                 ui.selectable_value(&mut self.tab, Tab::Progress, "Progress");
                 ui.selectable_value(&mut self.tab, Tab::Functions, "Functions");
+                ui.selectable_value(&mut self.tab, Tab::Levels, "Levels");
                 ui.selectable_value(&mut self.tab, Tab::Try, "Try");
                 ui.selectable_value(&mut self.tab, Tab::Waves, "Waves");
                 ui.selectable_value(&mut self.tab, Tab::Claims, "Claims");
@@ -2642,6 +3040,7 @@ impl eframe::App for App {
             Tab::Setup => self.setup_tab(ui),
             Tab::Progress => self.progress_tab(ui),
             Tab::Functions => self.functions_tab(ui),
+            Tab::Levels => self.levels_tab(ui),
             Tab::Try => self.try_tab(ui),
             Tab::Waves => self.waves_tab(ui),
             Tab::Claims => self.claims_tab(ui),

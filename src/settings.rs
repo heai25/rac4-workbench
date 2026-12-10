@@ -65,6 +65,9 @@ pub struct Settings {
     pub ghidra_dir: String,
     /// the ELF the Ghidra panel analyses; "" = <repo>\baserom\<version>\main.elf
     pub ghidra_elf: String,
+    /// folder with the Ghidra sweep's clean per-level inventories
+    /// (functions_<nn>_<name>.clean.tsv); the Levels tab lists them per level
+    pub sweep_dir: String,
 }
 
 impl Default for Settings {
@@ -94,6 +97,7 @@ impl Default for Settings {
             tool_sw: HashMap::new(),
             ghidra_dir: String::new(),
             ghidra_elf: String::new(),
+            sweep_dir: r"C:\Users\irish\rac4_iso\func_inventory".to_string(),
         }
     }
 }
