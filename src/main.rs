@@ -72,6 +72,7 @@ enum Tab {
     Claims,
     Checks,
     Ghidra,
+    Agent,
     Console,
 }
 
@@ -175,6 +176,9 @@ struct App {
     // bulk Ghidra analysis totals (func_inventory scan): functions found + ELFs done
     bulk_funcs: usize,
     bulk_elfs: usize,
+    // decomp agent tab: last tool output + struct/offset query
+    agent_out: String,
+    agent_query: String,
 }
 
 impl App {
@@ -244,6 +248,8 @@ impl App {
             ghidra_group: 0,
             bulk_funcs: 0,
             bulk_elfs: 0,
+            agent_out: String::new(),
+            agent_query: String::new(),
         };
         // seed the tools-panel switch defaults the settings do not have yet
         toolkit::seed_defaults(&mut app.s.tool_sw);
@@ -779,6 +785,72 @@ impl App {
                 Err(e) => self.ghidra_status = format!("export failed: {e}"),
             }
         }
+    }
+
+    /// Rac4 decomp agent: drives tools/decomp_agent_tool.py (discover, decode,
+    /// verify via try_func, promote/batch) plus the struct/offset inspector and
+    /// texture scans. Output lands in the pane below the buttons.
+    fn agent_tab(&mut self, ui: &mut egui::Ui) {
+        let py = settings::python_for(&self.s);
+        let repo = settings::repo(&self.s);
+        let tool = repo.join("tools").join("decomp_agent_tool.py");
+        ui.horizontal(|ui| {
+            for (label, arg) in [
+                ("Status", "--status"),
+                ("Discover .s", "--discover 256"),
+                ("Discover .c", "--discover-c 256"),
+                ("Scan textures", "--scan-textures"),
+                ("Batch commit", "--batch-commit --force-commit"),
+            ] {
+                if ui.button(label).clicked() {
+                    self.agent_run(&py, &tool, &repo, arg);
+                }
+            }
+        });
+        ui.horizontal(|ui| {
+            ui.label("Struct / offset:");
+            ui.text_edit_singleline(&mut self.agent_query);
+            let q = self.agent_query.trim().to_string();
+            if ui.button("Lookup").clicked() && !q.is_empty() {
+                self.agent_run(&py, &tool, &repo, &format!("--lookup-struct {q}"));
+            }
+        });
+        ui.label(
+            RichText::new(
+                "rac4-decomp agent: discover -> decode -> draft C -> verify (tools/try_func.py) -> \
+                 promote/batch-commit. MCP server: tools/rac4_mcp_server.py (register via \
+                 tools/install_decomp_agent.py). Tool output below.",
+            )
+            .weak(),
+        );
+        egui::ScrollArea::vertical()
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                ui.add(
+                    egui::TextEdit::multiline(&mut self.agent_out)
+                        .font(egui::TextStyle::Monospace)
+                        .desired_width(f32::INFINITY)
+                        .hint_text("tool output"),
+                );
+            });
+    }
+
+    fn agent_run(&mut self, py: &Path, tool: &Path, repo: &Path, arg: &str) {
+        let cmd = std::process::Command::new(py)
+            .arg(tool)
+            .args(arg.split_whitespace())
+            .current_dir(repo)
+            .output();
+        self.agent_out = match cmd {
+            Ok(o) => format!(
+                "$ {} {}\n\n{}\n{}",
+                py.display(),
+                arg,
+                String::from_utf8_lossy(&o.stdout),
+                String::from_utf8_lossy(&o.stderr)
+            ),
+            Err(e) => format!("run failed: {e}"),
+        };
     }
 
     fn ghidra_tab(&mut self, ui: &mut egui::Ui) {
@@ -3028,6 +3100,7 @@ impl eframe::App for App {
                 ui.selectable_value(&mut self.tab, Tab::Claims, "Claims");
                 ui.selectable_value(&mut self.tab, Tab::Checks, "Checks");
                 ui.selectable_value(&mut self.tab, Tab::Ghidra, "Ghidra");
+                ui.selectable_value(&mut self.tab, Tab::Agent, "Agent");
                 ui.selectable_value(&mut self.tab, Tab::Console, "Console");
             });
         });
@@ -3046,6 +3119,7 @@ impl eframe::App for App {
             Tab::Claims => self.claims_tab(ui),
             Tab::Checks => self.checks_tab(ui),
             Tab::Ghidra => self.ghidra_tab(ui),
+            Tab::Agent => self.agent_tab(ui),
             Tab::Console => self.console_tab(ui),
         });
         if self.s != self.saved {
