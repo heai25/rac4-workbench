@@ -115,6 +115,8 @@ struct App {
     rows_gen: u64,
     report: Option<Report>,
     pal: Option<Report>,
+    // Progress tab: which disc's report the main graph shows (false=US, true=PAL)
+    prog_pal: bool,
     levels: Vec<LevelRow>,
     // Levels tab: per-level discovered-function drill-down (clean Ghidra sweep)
     lv_sel: Option<String>,
@@ -198,6 +200,7 @@ impl App {
             rows_gen: 0,
             report: None,
             pal: None,
+            prog_pal: true,
             levels: Vec::new(),
             lv_sel: None,
             lv_cache: std::collections::HashMap::new(),
@@ -1475,8 +1478,22 @@ impl App {
                 self.run(c);
             }
         });
-        let Some(r) = self.report.clone() else {
-            ui.label("progress/report.json is not readable. Run progress.py --write on the Setup tab.");
+        ui.horizontal(|ui| {
+            ui.label(RichText::new("version").weak());
+            ui.selectable_value(&mut self.prog_pal, false, "US (SCUS_974.65)");
+            ui.selectable_value(&mut self.prog_pal, true, "PAL (SCES_532.85)");
+        });
+        let shown = if self.prog_pal {
+            self.pal.clone().or_else(|| self.report.clone())
+        } else {
+            self.report.clone().or_else(|| self.pal.clone())
+        };
+        let Some(r) = shown else {
+            let path = if self.prog_pal { "progress/pal/report.json" } else { "progress/report.json" };
+            ui.label(format!(
+                "{} is not readable. Run progress.py --write for that version on the Setup tab.",
+                path
+            ));
             return;
         };
         let dark = ui.visuals().dark_mode;
@@ -1518,11 +1535,11 @@ impl App {
                 });
             }
         });
-        if let Some(p) = self.pal.clone() {
+        if let (Some(u), Some(p)) = (self.report.clone(), self.pal.clone()) {
             ui.separator();
             ui.label(RichText::new("PAL parity: the same code base, the PAL disc").strong());
             header(ui, &[(38, "name"), (6, "us %"), (6, "pal %"), (6, "delta")]);
-            for c in &r.categories {
+            for c in &u.categories {
                 if let Some(q) = p.categories.iter().find(|q| q.name == c.name) {
                     let d = q.code_percent - c.code_percent;
                     ui.horizontal(|ui| {
@@ -1538,18 +1555,18 @@ impl App {
             }
             ui.label(RichText::new("the same code must land at the same percentages on both discs; a gap is a PAL-only path").weak());
         }
-        if let Some(p) = self.pal.clone() {
+        if let (Some(u), Some(p)) = (self.report.clone(), self.pal.clone()) {
             ui.separator();
             ui.label(RichText::new("Matched functions: US vs PAL").strong());
             ui.horizontal(|ui| {
                 ui.label(RichText::new("us").monospace().small());
                 ui.add(
                     egui::ProgressBar::new(
-                        (r.overall.matched_functions as f64 / r.overall.total_functions.max(1) as f64) as f32,
+                        (u.overall.matched_functions as f64 / u.overall.total_functions.max(1) as f64) as f32,
                     )
                     .text(format!(
                         "{} / {}",
-                        r.overall.matched_functions, r.overall.total_functions
+                        u.overall.matched_functions, u.overall.total_functions
                     )),
                 );
             });
