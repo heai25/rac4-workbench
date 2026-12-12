@@ -74,6 +74,7 @@ enum Tab {
     Ghidra,
     Agent,
     Crossport,
+    Guides,
     Console,
 }
 
@@ -873,6 +874,24 @@ impl App {
     /// Cross-port tab: join the RAC4 catalogues against a public decomp donor
     /// (rac2-decomp-master next to the repo) by structural fingerprint. Output
     /// lands in build/crossport/ for the agent tools to consume.
+    /// Static porting methodology guides, embedded from guides/ at compile time.
+    fn guides_tab(&mut self, ui: &mut egui::Ui) {
+        const GUIDES: &[(&str, &str)] = &[
+            ("libm matching (core_text)", include_str!("../guides/libm-matching.md")),
+            ("shared overlay matching (L00)", include_str!("../guides/shared-overlay-matching.md")),
+        ];
+        ui.heading("Porting guides");
+        ui.label("Methodology notes for deriving matches; rendered as plain text.");
+        ui.separator();
+        egui::ScrollArea::vertical().show(ui, |ui| {
+            for (title, text) in GUIDES {
+                ui.strong(*title);
+                ui.add(egui::Label::new(egui::RichText::new(*text).monospace()).wrap());
+                ui.separator();
+            }
+        });
+    }
+
     fn crossport_tab(&mut self, ui: &mut egui::Ui) {
         let py = settings::python_for(&self.s);
         let repo = settings::repo(&self.s);
@@ -3261,6 +3280,7 @@ impl eframe::App for App {
                 ui.selectable_value(&mut self.tab, Tab::Ghidra, "Ghidra");
                 ui.selectable_value(&mut self.tab, Tab::Agent, "Agent");
                 ui.selectable_value(&mut self.tab, Tab::Crossport, "Cross-port");
+                ui.selectable_value(&mut self.tab, Tab::Guides, "Guides");
                 ui.selectable_value(&mut self.tab, Tab::Console, "Console");
             });
         });
@@ -3281,6 +3301,7 @@ impl eframe::App for App {
             Tab::Ghidra => self.ghidra_tab(ui),
             Tab::Agent => self.agent_tab(ui),
             Tab::Crossport => self.crossport_tab(ui),
+            Tab::Guides => self.guides_tab(ui),
             Tab::Console => self.console_tab(ui),
         });
         if self.s != self.saved {
