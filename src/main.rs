@@ -119,6 +119,8 @@ struct App {
     pal: Option<Report>,
     // Progress tab: which disc's report the main graph shows (false=US, true=PAL)
     prog_pal: bool,
+    // Progress tab: distinct PAL-tree C matches / catalog total
+    pal_cov: (usize, u64),
     levels: Vec<LevelRow>,
     // Levels tab: per-level discovered-function drill-down (clean Ghidra sweep)
     lv_sel: Option<String>,
@@ -206,6 +208,7 @@ impl App {
             report: None,
             pal: None,
             prog_pal: true,
+            pal_cov: (0, 0),
             levels: Vec::new(),
             lv_sel: None,
             lv_cache: std::collections::HashMap::new(),
@@ -392,6 +395,8 @@ impl App {
         self.levels = compute_levels(&root, &self.s.sweep_dir, &self.s.version);
         self.waves = repo::waves(&root);
         self.claim_list = claims_of(&root);
+        let total = self.pal.as_ref().map(|r| r.overall.total_functions).unwrap_or(0);
+        self.pal_cov = Self::pal_tree_coverage(&root, total);
         if self.wave_name.is_empty() {
             self.wave_name = self.waves.first().map(|w| w.name.clone()).unwrap_or_default();
         }
@@ -1552,6 +1557,20 @@ impl App {
         out
     }
 
+    /// Distinct function names with matched C under src/pal/, vs the catalog total.
+    fn pal_tree_coverage(root: &std::path::Path, total: u64) -> (usize, u64) {
+        let mut names = std::collections::HashSet::new();
+        if let Ok(t) = std::fs::read_to_string(root.join("config").join("pal").join("map.tsv")) {
+            for line in t.lines() {
+                let f: Vec<&str> = line.split('\t').collect();
+                if f.len() >= 4 && f[2] == "match" && f[1].starts_with("src/pal/") {
+                    names.insert(f[0].strip_suffix("__pal").unwrap_or(f[0]).to_string());
+                }
+            }
+        }
+        (names.len(), total)
+    }
+
     fn progress_tab(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
             if ui.button("Refresh").clicked() {
@@ -1609,6 +1628,18 @@ impl App {
             ui.label(RichText::new(format!("fuzzy {:.2}%", r.overall.fuzzy)).weak());
         });
         ui.separator();
+        if self.pal_cov.1 > 0 {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(format!(
+                    "PAL C {:.1}%", 100.0 * self.pal_cov.0 as f64 / self.pal_cov.1 as f64)).strong());
+                ui.add(
+                    egui::ProgressBar::new((self.pal_cov.0 as f64 / self.pal_cov.1 as f64) as f32)
+                        .text(format!("{} PAL C of {}", self.pal_cov.0, self.pal_cov.1)),
+                );
+            });
+            ui.label(RichText::new("Distinct functions with matched C in src/pal/ (the port), vs the catalog total.").weak());
+            ui.separator();
+        }
         header(ui, &[(38, "name"), (13, "functions"), (19, "code"), (6, "code %"), (5, "fuzzy")]);
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             for c in &r.categories {
