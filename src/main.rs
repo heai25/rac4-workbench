@@ -1626,6 +1626,10 @@ impl App {
                     .fill(Level::Build.color(dark)),
             );
             ui.label(RichText::new(format!("fuzzy {:.2}%", r.overall.fuzzy)).weak());
+            if let Some(core) = r.categories.iter().find(|c| c.name == "Main program") {
+                ui.label(RichText::new(format!(
+                    "main program {:.1}%", 100.0 * core.matched_functions as f64 / core.total_functions.max(1) as f64)).weak());
+            }
         });
         ui.separator();
         if self.pal_cov.1 > 0 {
