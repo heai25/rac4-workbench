@@ -73,6 +73,7 @@ enum Tab {
     Checks,
     Ghidra,
     Agent,
+    Crossport,
     Console,
 }
 
@@ -181,6 +182,9 @@ struct App {
     // decomp agent tab: last tool output + struct/offset query
     agent_out: String,
     agent_query: String,
+    // cross-port tab: donor matcher output + function query
+    cross_out: String,
+    cross_query: String,
 }
 
 impl App {
@@ -253,6 +257,8 @@ impl App {
             bulk_elfs: 0,
             agent_out: String::new(),
             agent_query: String::new(),
+            cross_out: String::new(),
+            cross_query: String::new(),
         };
         // seed the tools-panel switch defaults the settings do not have yet
         toolkit::seed_defaults(&mut app.s.tool_sw);
@@ -853,6 +859,77 @@ impl App {
             .current_dir(repo)
             .output();
         self.agent_out = match cmd {
+            Ok(o) => format!(
+                "$ {} {}\n\n{}\n{}",
+                py.display(),
+                arg,
+                String::from_utf8_lossy(&o.stdout),
+                String::from_utf8_lossy(&o.stderr)
+            ),
+            Err(e) => format!("run failed: {e}"),
+        };
+    }
+
+    /// Cross-port tab: join the RAC4 catalogues against a public decomp donor
+    /// (rac2-decomp-master next to the repo) by structural fingerprint. Output
+    /// lands in build/crossport/ for the agent tools to consume.
+    fn crossport_tab(&mut self, ui: &mut egui::Ui) {
+        let py = settings::python_for(&self.s);
+        let repo = settings::repo(&self.s);
+        let tool = repo.join("tools").join("crossport_tool.py");
+        ui.horizontal(|ui| {
+            for (label, arg) in [
+                ("Status", "--status"),
+                ("Index donor", "--index"),
+                ("Match", "--match --only-open --worklist"),
+                ("Match (all sizes)", "--match --only-open --min-size 0 --worklist"),
+            ] {
+                if ui.button(label).clicked() {
+                    self.crossport_run(&py, &tool, &repo, arg);
+                }
+            }
+        });
+        ui.horizontal(|ui| {
+            ui.label("Find (RAC4 func):");
+            ui.text_edit_singleline(&mut self.cross_query);
+            let q = self.cross_query.trim().to_string();
+            if ui.button("Candidates").clicked() && !q.is_empty() {
+                self.crossport_run(&py, &tool, &repo, &format!("--find {q}"));
+            }
+            if ui.button("Reverse").clicked() && !q.is_empty() {
+                self.crossport_run(&py, &tool, &repo, &format!("--donor-func {q}"));
+            }
+            if ui.button("Name").clicked() && !q.is_empty() {
+                self.crossport_run(&py, &tool, &repo, &format!("--name {q}"));
+            }
+        });
+        ui.label(
+            RichText::new(
+                "crossport_tool.py: donor catalogues keyed by structural fingerprint; \
+                 candidates only — acceptance still needs tools/try_func.py against RAC4 retail. \
+                 Output: build/crossport/matches.tsv + .json + worklist.tsv (ranked)",
+            )
+            .weak(),
+        );
+        egui::ScrollArea::vertical()
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                ui.add(
+                    egui::TextEdit::multiline(&mut self.cross_out)
+                        .font(egui::TextStyle::Monospace)
+                        .desired_width(f32::INFINITY)
+                        .hint_text("tool output"),
+                );
+            });
+    }
+
+    fn crossport_run(&mut self, py: &Path, tool: &Path, repo: &Path, arg: &str) {
+        let cmd = std::process::Command::new(py)
+            .arg(tool)
+            .args(arg.split_whitespace())
+            .current_dir(repo)
+            .output();
+        self.cross_out = match cmd {
             Ok(o) => format!(
                 "$ {} {}\n\n{}\n{}",
                 py.display(),
@@ -3183,6 +3260,7 @@ impl eframe::App for App {
                 ui.selectable_value(&mut self.tab, Tab::Checks, "Checks");
                 ui.selectable_value(&mut self.tab, Tab::Ghidra, "Ghidra");
                 ui.selectable_value(&mut self.tab, Tab::Agent, "Agent");
+                ui.selectable_value(&mut self.tab, Tab::Crossport, "Cross-port");
                 ui.selectable_value(&mut self.tab, Tab::Console, "Console");
             });
         });
@@ -3202,6 +3280,7 @@ impl eframe::App for App {
             Tab::Checks => self.checks_tab(ui),
             Tab::Ghidra => self.ghidra_tab(ui),
             Tab::Agent => self.agent_tab(ui),
+            Tab::Crossport => self.crossport_tab(ui),
             Tab::Console => self.console_tab(ui),
         });
         if self.s != self.saved {
