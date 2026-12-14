@@ -9,6 +9,8 @@ It is a front end over the repository's own tooling — it drives
 `tools/levels.py`, `tools/match_map.py`, `tools/auto_structs.py` and friends.
 It never edits the repo's scripts, and it only writes candidate C files inside
 `build/try/<func>/`, exactly where the repo's worker rules say they belong.
+See [TOOLS.md](TOOLS.md) for the full list of tools the workbench drives and
+what each one does.
 
 ## Run it
 
