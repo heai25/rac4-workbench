@@ -74,6 +74,7 @@ enum Tab {
     Ghidra,
     Agent,
     Crossport,
+    Tools,
     Guides,
     Console,
 }
@@ -894,6 +895,20 @@ impl App {
                 ui.add(egui::Label::new(egui::RichText::new(*text).monospace()).wrap());
                 ui.separator();
             }
+        });
+    }
+
+    /// The tool reference: what every repo tool the workbench drives does, its
+    /// base code, its commands and its panel switches. Embedded from TOOLS.md at
+    /// compile time so the tab and the repo page never drift.
+    fn tools_tab(&mut self, ui: &mut egui::Ui) {
+        ui.heading("Tool reference");
+        ui.label("Every repo tool the workbench drives: functions, base code, commands and switches; rendered as plain text.");
+        ui.separator();
+        egui::ScrollArea::vertical().show(ui, |ui| {
+            ui.add(egui::Label::new(
+                egui::RichText::new(include_str!("../TOOLS.md")).monospace(),
+            ).wrap());
         });
     }
 
@@ -3315,6 +3330,7 @@ impl eframe::App for App {
                 ui.selectable_value(&mut self.tab, Tab::Ghidra, "Ghidra");
                 ui.selectable_value(&mut self.tab, Tab::Agent, "Agent");
                 ui.selectable_value(&mut self.tab, Tab::Crossport, "Cross-port");
+                ui.selectable_value(&mut self.tab, Tab::Tools, "Tools");
                 ui.selectable_value(&mut self.tab, Tab::Guides, "Guides");
                 ui.selectable_value(&mut self.tab, Tab::Console, "Console");
             });
@@ -3336,6 +3352,7 @@ impl eframe::App for App {
             Tab::Ghidra => self.ghidra_tab(ui),
             Tab::Agent => self.agent_tab(ui),
             Tab::Crossport => self.crossport_tab(ui),
+            Tab::Tools => self.tools_tab(ui),
             Tab::Guides => self.guides_tab(ui),
             Tab::Console => self.console_tab(ui),
         });

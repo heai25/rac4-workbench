@@ -51,6 +51,7 @@ design (the toggle switches and layout only — none of its debug tooling):
 | **Waves** | Plan, claim, status, land, and stage waves with `tools/wave.py`. Lists every wave under `build/waves/` with exact/tried/claims counts, and generates a worker prompt you can paste into a coding agent. |
 | **Claims** | `tools/claims.py` claim / release / who / list / lock / unlock, a table of everything claimed in this checkout, and the near-miss / auto-struct helpers. |
 | **Checks** | Portability audit (LP64 hazards: `long`, pointer-to-int casts, MIPS address literals), a patch dry-run against an extraction, and an extracted-asset audit. |
+| **Tools** | The full tool reference ([TOOLS.md](TOOLS.md), embedded at compile time): every repo tool the workbench drives, what it does, its base code, its commands and its panel switches. |
 | **Ghidra** | Runs Ghidra headless (via PyGhidra) on a game ELF and lists **every function with its extent** — name, start address, end address, size. Pick the Ghidra install (auto-detected) and the ELF (defaults to `baserom/<version>/main.elf`), press **▶ Analyze**, then filter or **Export TSV**. |
 | **Console** | The live log: colour-coded, filterable, followable, savable. Shows the last command as a PowerShell line you can copy, and kills running jobs. |
 

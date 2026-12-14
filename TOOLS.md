@@ -4,109 +4,255 @@ The workbench is a front end over the rac4-decomp repository's own tooling: it
 never edits the repo's scripts, and candidate C files are written only to
 `build/try/<func>/`. The side panel's **Tools** section exposes each repo tool
 as a switch — flip it on/off, set its flag/option switches, press **▶** to run
-it with the current flags. The switch states persist between runs.
+it with the current flags. This page is also rendered by the app's **Tools**
+tab (embedded from this file at compile time, so the tab and the page never
+drift).
 
-This page lists every tool the workbench drives. The source of truth for the
-switch panel is `src/toolkit.rs`; command shapes are verified against the repo.
 Version selection (`us` / `pal`) in the Repository section sets `RAC_VERSION`
-for the version-aware tools below (default `us`).
-
-## 1. `try_func.py` — compile and compare one candidate
-
-Compiles a single candidate C file and compares it against the retail bytes.
-This is the per-function matching workhorse: point it at a candidate
-(`build/try/<func>/pN.c`), it builds with the SN toolchain and reports a
-verdict.
-
-- Command: `venv/bin/python tools/try_func.py FUNC pN.c [--diff] [--no-budget] [--arm=NAME]`
-- Work dir: `build/try/<func>/`; arms go to `build/try/<func>/NAME/`.
-- Verdicts (appended to `build/try/<func>/runs.log` as `"<cand> <verdict>"`,
-  compile log copied to `log.txt`): `EXACT`, `BYTES n/size`,
-  `SIZE ours X / retail Y`, `COMPILE failed`, `COMPILE (name not defined)`.
-- Panel switches:
-  - `--diff` (default on) — compare the candidate against the retail assembly.
-  - `--no-budget` — ignore the wave budget for this run.
-  - `arm name` — text; passed as `--arm=NAME` to build in a separate arm folder.
-
-## 2. `wave.py` — matching waves
-
-Plans, claims, tracks, lands and stages matching waves — the batch workflow
-that groups functions for coordinated matching.
-
-- Subcommands:
-  - `plan NAME [funcs...] [--queue] [--main] [--level NN] [--count N] [--budget N] [--min-size F] [--max-size F] [--near] [--near-max F]`
-  - `claim WAVE ID --count N`
-  - `status NAME`
-  - `land NAME [--reject ...] [--dry-run]`
-  - `stage [funcs...] [--max F]`
-- Panel switches:
-  - `--queue` (default on) — plan a queue wave that many workers share.
-  - `--main` — plan from the main program only.
-  - `--near` — include near-miss functions.
-  - `count` — `--count N`, functions per wave (default 24).
-  - `budget` — `--budget N`, runs per function (default 6).
-
-## 3. `progress.py` — progress reports
-
-Counts matched functions and code from `config/<ver>/map.tsv` (no disc needed)
-and writes the report the Progress tab's bars read: `progress/report.json`
-(US) or `progress/pal/report.json` (PAL).
-
-- Command: `tools/progress.py [--version us|pal] [--write] [--check]`
-- `--write` — write the report instead of only printing it.
-- `--check` — verify the committed report is current (fails when a landing
-  changed the numbers and nobody re-ran `--write`).
-
-## 4. `build.sh` — build the decompilation
-
-Compiles the decompilation with the SN Systems toolchain
-(SN Systems ProDG, `ee-gcc` 2.95.3). Companion scripts `build_libgcc.sh` and
-`build_libm.sh` build the libgcc/libm pieces.
-
-- Panel switch: `JOBS` — parallel jobs (default 8), applied as the `JOBS`
-  environment variable.
-
-## 5. `levels.py` — level tables
-
-Dumps the level ELFs out of the disc image and generates/checks the level
-tables used by the Levels tab.
-
-- Command: `tools/levels.py [--version us|pal] dump|config|check [--iso PATH]`
-
-## 6. `claims.py` — atomic function claims
-
-Coordinates who is matching which function, so two contributors never work the
-same function at once (required by the repo's worker rules).
-
-- Commands: `claim|release|who OWNER [funcs...]`, `list`,
-  `lock OWNER` / `unlock OWNER`.
-
-## 7. `match_map.py` — the match map
-
-Writes and checks `config/<ver>/map.tsv`: where each `src/` function (and each
-near miss) sits on the disc and whether its compiled C matches there.
-`progress.py` counts from this map, and `tools/match_map.py --check` is the CI
-green-check.
-
-- Command: `tools/match_map.py [--version us|pal] --write | --check | --update-native SOURCE...`
-- `--write` needs a build and the disc dumps; `--check` does not.
-
-## 8. `auto_structs.py` — auto-generated structs
-
-Prepares, checks and adopts auto-generated structs for the decomp.
-
-- Commands: `prepare [CLASS] [N]`, `check`, `adopt`.
-
-## Also driven by the workbench
-
-- `nonmatching.py` — the Try tab's **nonmatching readme** button runs
-  `tools/nonmatching.py readme` (the other subcommands — `stage func=path
-  "VERDICT"`, `drop func` — follow the repo's near-miss rules).
-- **Setup & build tab** — environment setup commands: cloning the documented
-  toolchain/m2c/asm-differ mirrors, building the `venv`, `tools/setup_asm.sh`
-  for the retail disassembly, and the repo build entry points.
+for the version-aware tools below (default `us`). Every command the workbench
+runs gets `WINEDEBUG=-all`, `JOBS` and `RAC_VERSION`, plus any extra env.
 
 ---
 
-*Generated 2026-12-13 from `src/toolkit.rs` and the repo's verified command
-shapes. If the switch table changes, update this page in the same commit.*
+## 1. `try_func.py` — compile and compare one candidate
+
+**Functions.** Try C for one function without touching `src/`: compile the
+candidate through the real pipeline and compare it with retail the way
+`tools/audit_matches.py` does. This is the per-function matching workhorse —
+point it at a candidate, it builds with the SN toolchain and reports a
+verdict; several candidates at once give one verdict each.
+
+**Base code.** `tools/try_func.py` (~9.9 KB, ported from rac1-decomp). The
+candidate holds the function definition plus the declarations it needs. If the
+function is already defined in `src/` (a match being cleaned up), the candidate
+replaces that definition in a scratch copy of its file, so the file's other
+declarations stay in scope; otherwise it is compiled on its own with
+`#include "common.h"` added when it has none. A `/* cflags: ... */` on the
+first lines applies, as in `tools/build.sh`. Compiles run through
+`tools/cc.sh` (the SN ProDG `ee-gcc` 2.95.3 wrapper — in the container on
+Linux, native Git Bash on Windows). All work happens in `build/try/<func>/`:
+candidates `pN.c`, separate arms in `build/try/<func>/NAME/`, verdicts appended
+to `runs.log` as `"<cand> <verdict>"`, compile log copied to `log.txt`.
+
+**Commands.**
+
+- `venv/bin/python tools/try_func.py func_XXXXXXXX candidate.c` → verdict
+- `... candidate.c --diff` → plus the differing words
+- `... c1.c c2.c c3.c` → one verdict each
+
+**Verdicts.** `EXACT` · `BYTES n/size` · `SIZE ours X / retail Y` ·
+`COMPILE failed` · `COMPILE (name not defined)`.
+
+**Workbench switches.** `--diff` (default on) — compare against the retail
+assembly; `--no-budget` — ignore the wave budget for this run; `arm name` —
+text, passed as `--arm=NAME` to build in a separate arm folder.
+
+**Driven from.** the **Try** tab (editor + run) and the side panel ▶.
+
+---
+
+## 2. `wave.py` — matching waves
+
+**Functions.** Plans, hands out and lands waves of worker agents — the batch
+workflow that groups functions for coordinated matching (docs/agents/
+agent-workflow.md, queue.md, worker.md). `plan` picks functions (the ones
+named, or the next ones from the catalogue), starts a fresh BUDGET of
+try_func runs for each, writes each one's `CONTEXT.md` packet and prints the
+workers' prompts — one per function, or with `--queue` one line for every
+queue worker. `claim` hands a queue worker the next N functions with each
+one's packet (calls, globals, assembly, an m2c draft, matched C to start
+from). `status` prints one line per function: best verdict, runs used, best
+candidate. `land` lands verified functions into `src/`. `stage` stages
+functions for landing.
+
+**Base code.** `tools/wave.py` (~22.5 KB, ported from rac1-decomp with the
+same commands and protocols, on this repository's build and audit). Waves live
+under `build/waves/<name>/` (CONTEXT.md packets and their runs); it reads the
+catalogues (`config/functions.tsv`, `config/overlay_functions.tsv`), coordinates
+ownership through `tools/claims.py`, and lands through the repo's match
+pipeline.
+
+**Commands.**
+
+- `plan NAME [funcs...] [--queue] [--main] [--level NN] [--count N] [--budget N] [--min-size F] [--max-size F] [--near] [--near-max F]`
+- `claim NAME ID [--count N]` · `status NAME` · `land NAME [--reject ...] [--dry-run]` · `stage [funcs...] [--max F]`
+
+**Workbench switches.** `--queue` (default on) — plan a queue wave many
+workers share; `--main` — main program only; `--near` — include near-miss
+functions; `count` — `--count N`, functions per wave (default 24); `budget` —
+`--budget N`, runs per function (default 6).
+
+**Driven from.** the **Waves** tab and the side panel ▶.
+
+---
+
+## 3. `progress.py` — progress reports
+
+**Functions.** Counts how much of each version is matched C and writes the
+objdiff-style report the Progress tab's bars read. Needs no game data or
+toolchain: everything comes from `src/`, `nonmatching/` and the version's
+committed tables (`config/<version>/`: `inventory.tsv`, `frontend_pairs.tsv`,
+`functions.tsv`, `map.tsv`).
+
+**Base code.** `tools/progress.py` (~14.8 KB, adapted from rac3-uya-decomp-pal;
+rac1-decomp's units and categories). Report v2 shape: `measures` (overall),
+`categories` (24 groups), `units` (per-level and unit breakdowns). The US
+report (`SCUS_974.65`, the primary target and ByteMatch's default version) is
+`progress/report.json`; the PAL one (`SCES_532.85`) is
+`progress/pal/report.json`. `--check` verifies the committed report is current
+(CI) — it fails when a landing changed the numbers and nobody re-ran
+`--write`.
+
+**Commands.** `tools/progress.py [--version us|pal] [--write] [--check]`
+
+**Workbench switches.** `--write` — write the report instead of only printing
+it; `--check` — verify currency without the disc.
+
+**Driven from.** the **Progress** tab buttons and the Setup tab one-click list.
+
+---
+
+## 4. `build.sh` — build the decompilation
+
+**Functions.** Compiles the decompilation with the SN toolchain — the objects
+`match_map.py --write` searches and the build the disc comparison runs against.
+
+**Base code.** `tools/build.sh` drives `ee-gcc` 2.95.3 from
+`toolchain/sn-prodg-3.01` over `src/` into `build/obj/` with each file's own
+flags; `build_libgcc.sh` and `build_libm.sh` build libgcc and libm the same
+way. `JOBS` (environment variable) controls parallelism. On Windows the
+compile path goes through Git Bash and `tools/cc.sh`, which hands the 32-bit
+drivers a Windows absolute path so they find `cpp`/`cc1`/`as`.
+
+**Workbench switch.** `JOBS` — parallel jobs (default 8).
+
+**Driven from.** the **Setup & build** tab and the side panel ▶.
+
+---
+
+## 5. `levels.py` — level tables
+
+**Functions.** The discs' programs, from the ISO to the build's targets: dump
+the main/frontbin/level ELFs out of the disc image, generate the level tables,
+and check the dumps against the committed tables.
+
+**Base code.** `tools/levels.py` (~22.5 KB). `dump` reads `baserom/<ID>.iso`
+(a plain 2048-byte ISO 9660 image — CHD frames must be strided to 2048 first)
+and writes `baserom/<version>/{main.elf, frontbin.elf}` plus the 47 level
+ELFs; `config` writes `config/<version>/levels.tsv` and `programs.tsv`;
+`check` verifies the dumps agree. `--iso PATH` reads an existing image in
+place. Versions: `us` (`SCUS_974.65`, default and primary) and `pal`
+(`SCES_532.85`, "Ratchet: Gladiator"); `--version` or `RAC_VERSION` selects
+one. `baserom/SCUS_974.87.iso` is a beta: reference only, never read here.
+
+**Commands.** `tools/levels.py [--version us|pal] dump|config|check [--iso PATH]`
+
+**Driven from.** the **Levels** tab and the Setup tab one-click list.
+
+---
+
+## 6. `claims.py` — atomic function claims
+
+**Functions.** Shared claims so several agents (Claude waves, a GPT agent, a
+person) can match and land in one checkout without doing the same function
+twice or overwriting each other's files. Claim a function before working on
+it.
+
+**Base code.** `tools/claims.py` (~5.5 KB). A claim is the file
+`build/claims/<func>` holding its owner and the time. Creating it is atomic,
+so of two agents claiming one function only one gets it: `claim` prints
+`claimed` or `taken by <owner>` per function and exits 1 if any was taken.
+`lock OWNER` / `unlock OWNER` take and release the landing lock.
+
+**Commands.** `claim|release|who OWNER [funcs...]` · `list [OWNER]` ·
+`lock OWNER` · `unlock OWNER`.
+
+**Driven from.** the **Claims** tab and the side panel ▶.
+
+---
+
+## 7. `match_map.py` — the match map
+
+**Functions.** Writes and checks `config/<version>/map.tsv`: where each
+`src/` function (and each near miss) is on one disc and whether its compiled C
+matches there. `progress.py` counts from this map, and `tools/inventory.py`
+takes a matched place's start and end as proven.
+
+**Base code.** `tools/match_map.py` (~35 KB). `--write` (needs a build and the
+dumps) searches each function's compiled code (`build/obj/`, libgcc, libm) in
+the section that holds its kind of code, comparing words with only the fields
+its object relocates masked (`retail.fields()`, as `tools/audit_matches.py`
+does). Statuses: `match` (found — with places and closeness percent),
+`differs` (the C builds to the other version's bytes only), `nomatch` /
+`other` (catalogued or native placements that do not match), `near` / `none`
+(near misses from `nonmatching/`). `--check` verifies every `src/` function
+and near miss has an up-to-date row — CI, no disc needed. `--update-native
+SOURCE...` re-checks selected native C sources and retains unrelated rows. The
+map file is committed: names, addresses, sizes; no bytes.
+
+**Commands.** `tools/match_map.py [--version us|pal] --write | --check | --update-native SOURCE...`
+
+**Driven from.** the **Checks** tab, the side panel ▶, and the Setup tab
+(`--write`).
+
+---
+
+## 8. `auto_structs.py` — auto-generated structs
+
+**Functions.** Automatic decompilation of small functions with structures built
+from the assembly alone.
+
+**Base code.** `tools/auto_structs.py` (~14.7 KB). m2c prints member accesses
+on pointers of unknown type as `arg0->unk20`; this tool turns them into real
+C: for every variable accessed that way it declares a structure whose members
+sit at the offsets used (named by offset, `f20`), takes each member's type from
+how m2c uses it (the declared type of the variable it is loaded into or stored
+from, a cast, a call through it, a further `->`), and rewrites the accesses.
+The result is compiled with the retail pipeline (`tools/cc.sh`) in four
+variants and compared with retail. No outside material is used: everything
+comes from the retail bytes and m2c's output. `prepare [CLASS] [N]` picks the
+smallest functions not in `src/` yet (CLASS: `overlay`, the default, or
+`main`); `check` and `adopt` verify and take them.
+
+**Commands.** `prepare [CLASS] [N]` · `check` · `adopt`.
+
+**Driven from.** the **Claims** tab buttons (prepare / check) and the side
+panel ▶.
+
+---
+
+## Also driven by the workbench
+
+- **`nonmatching.py`** — near misses (docs/contributing/nonmatching.md):
+  `nonmatching/<area>/func_X.c` plus the table in `nonmatching/README.md`
+  (ported from rac1-decomp). `readme` regenerates legacy rows and retains the
+  curated PAL rows; `stage func_X=path/to/candidate.c "VERDICT"` stores a
+  candidate as the function's near miss (with a first-line comment giving the
+  verdict) unless the one already there is as close, and rewrites the README;
+  `drop func_X` removes a near miss (the function matched) and rewrites it.
+  The first line of every file says what still differs, e.g.
+  `/* Not matching yet: BYTES 5/64 (tools/try_func.py func_X --diff). Not part
+  of the build. */`. The **Claims** tab's near-miss helpers run it.
+- **Setup & build tab** — the prerequisite checklist (disc ISO + SHA-1,
+  toolchains, venv, overlays, asm) plus one-click buttons: cloning the
+  documented toolchain/m2c/asm-differ mirrors, building the `venv`,
+  `tools/setup_asm.sh` for the retail disassembly, `levels.py` dumps/check/
+  config, `build.sh`, `match_map.py --write`, and `progress.py --write` for
+  both versions.
+
+## How the switch panel works
+
+`src/toolkit.rs` is the source of truth for the Tools panel: every tool has an
+enable switch plus its flag/option switches (boolean flags, numeric values, or
+free text). The flips persist in `Settings.tool_sw` (key = tool id, or
+`<tool>.<option>` for one option); tools start enabled so the run buttons work
+out of the box, and **All off** clears the table. The **▶** button runs the
+tool with exactly the current flags, and every run appears colour-coded in the
+Console tab.
+
+---
+
+*Generated 2026-12-14 from `src/toolkit.rs`, the repo tool scripts' own
+docstrings, and the verified command shapes. The Tools tab renders this file
+via `include_str!`. If the switch table or a tool's interface changes, update
+this page in the same commit.*
