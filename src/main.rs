@@ -75,9 +75,25 @@ enum Tab {
     Agent,
     Crossport,
     Recomp,
+    Deps,
     Tools,
     Guides,
     Console,
+}
+
+/// Decode a UTF-16LE byte buffer (wsl.exe emits UTF-16 with a BOM and NUL padding).
+fn utf16_le(bytes: &[u8]) -> String {
+    let mut units: Vec<u16> = bytes
+        .chunks_exact(2)
+        .map(|c| u16::from_le_bytes([c[0], c[1]]))
+        .collect();
+    if units.first() == Some(&0xFEFF) {
+        units.remove(0);
+    }
+    String::from_utf16_lossy(&units)
+        .chars()
+        .filter(|c| *c != '\0')
+        .collect()
 }
 
 /// One function Ghidra discovered: name, its extent (start/end address, size),
@@ -114,6 +130,8 @@ struct App {
     active: Vec<Running>,
     last: Option<Cmd>,
     tab: Tab,
+    // Dependencies tab: detected build-prerequisite lines (None = not probed yet)
+    deps_cache: Option<Vec<String>>,
     scan: Arc<Mutex<Scan>>,
     rows: Vec<FnRow>,
     rows_gen: u64,
@@ -204,6 +222,7 @@ impl App {
             active: Vec::new(),
             last: None,
             tab: Tab::Setup,
+            deps_cache: None,
             scan: Arc::new(Mutex::new(Scan { rows: Vec::new(), busy: false, gen: 0 })),
             rows: Vec::new(),
             rows_gen: 0,
@@ -1040,6 +1059,115 @@ impl App {
                 ui.label(RichText::new("no rec crates found").weak());
             }
         });
+    }
+
+    /// Dependencies tab: which recompiler projects are on disk, their licenses,
+    /// and the build prerequisites detected on this machine.
+    fn deps_tab(&mut self, ui: &mut egui::Ui) {
+        ui.heading("Dependencies — recompiler projects & build prerequisites");
+        ui.separator();
+        let recomp = std::path::Path::new(r"C:\Users\irish\Desktop\strata-ai\recompilers");
+        let projects: &[(&str, &str, &str)] = &[
+            ("ratchet-gladiator-native", "GPLv3", "Ratchet: Gladiator native AOT + wgpu; recgen tool + 262 pre-gen crates; ISO reader gated on SCES-50916/97199"),
+            ("ps2-native-recomp", "MIT", "General PS2 recompiler (C++ native Windows/Linux); the only one here whose code can be adapted into C"),
+            ("PS2Recomp", "GPL", "Toolkit (ps2xRuntime + ps2xIOP) for building custom native ports from USA/PAL ELFs"),
+            ("OpenRAC / rac4-decomp", "-", "This repo: C decompilation port; fn_bounds_us.tsv + stubs_us.txt joined from its map.tsv pair"),
+        ];
+        egui::Grid::new("deps_projects").striped(true).show(ui, |ui| {
+            ui.strong("project");
+            ui.strong("license");
+            ui.strong("on disk");
+            ui.strong("role / notes");
+            ui.end_row();
+            for (name, lic, role) in projects {
+                ui.label(*name);
+                ui.label(*lic);
+                let present = if *name == "OpenRAC / rac4-decomp" {
+                    true
+                } else {
+                    recomp.join(name).exists()
+                };
+                ui.label(RichText::new(if present { "yes" } else { "NO" }).color(if present {
+                    egui::Color32::GREEN
+                } else {
+                    egui::Color32::RED
+                }));
+                ui.label(RichText::new(*role).small().weak());
+                ui.end_row();
+            }
+        });
+        ui.horizontal(|ui| {
+            if ui.button("Open recompilers folder").clicked() {
+                let _ = std::process::Command::new("explorer")
+                    .arg(recomp.display().to_string())
+                    .spawn();
+            }
+        });
+        ui.separator();
+        ui.label(RichText::new("build prerequisites on this machine").strong());
+        if self.deps_cache.is_none() {
+            self.deps_cache = Some(Self::detect_deps());
+        }
+        egui::ScrollArea::vertical()
+            .auto_shrink([false, false])
+            .max_height(220.0)
+            .show(ui, |ui| {
+                for line in self.deps_cache.as_ref().unwrap() {
+                    ui.label(RichText::new(line).monospace().small());
+                }
+            });
+        ui.label(
+            RichText::new(
+                "gotcha: CMake 4 rejects old cmake_minimum_required — set \
+                 CMAKE_POLICY_VERSION_MINIMUM=3.5 when configuring ps2-native-recomp's \
+                 bundled SDL2.",
+            )
+            .weak()
+            .italics(),
+        );
+        if ui.button("Re-detect").clicked() {
+            self.deps_cache = Some(Self::detect_deps());
+        }
+    }
+
+    /// Probe the build prerequisites the recompiler projects need.
+    fn detect_deps() -> Vec<String> {
+        let mut out = Vec::new();
+        let probe = |name: &str, exe: &str, args: &[&str]| -> String {
+            match std::process::Command::new(exe).args(args).output() {
+                Ok(o) if o.status.success() => {
+                    let s = String::from_utf8_lossy(&o.stdout);
+                    let first = s.lines().next().unwrap_or("").trim().to_string();
+                    format!("{name}: {first}")
+                }
+                Ok(_) => format!("{name}: present (version probe failed)"),
+                Err(_) => format!("{name}: MISSING"),
+            }
+        };
+        out.push(probe("git", "git", &["--version"]));
+        out.push(probe("cmake", "cmake", &["--version"]));
+        out.push(probe("cargo", "cargo", &["--version"]));
+        out.push(probe("rustc", "rustc", &["--version"]));
+        out.push(probe("python", "python", &["--version"]));
+        // WSL distros (the EE-compiler profiles expect Ubuntu-22.04)
+        match std::process::Command::new("wsl.exe").args(["-l", "-q"]).output() {
+            Ok(o) => {
+                let text = utf16_le(&o.stdout);
+                let distros: Vec<String> = text
+                    .lines()
+                    .map(|l| l.trim().trim_start_matches('\u{feff}'))
+                    .filter(|l| !l.is_empty())
+                    .map(|l| l.to_string())
+                    .collect();
+                if distros.is_empty() {
+                    out.push("wsl: present (no distros listed)".to_string());
+                } else {
+                    out.push(format!("wsl distros: {}", distros.join(", ")));
+                }
+            }
+            Err(_) => out.push("wsl: MISSING".to_string()),
+        }
+        out
     }
 
     fn ghidra_tab(&mut self, ui: &mut egui::Ui) {
@@ -3393,6 +3521,7 @@ impl eframe::App for App {
                 ui.selectable_value(&mut self.tab, Tab::Agent, "Agent");
                 ui.selectable_value(&mut self.tab, Tab::Crossport, "Cross-port");
                 ui.selectable_value(&mut self.tab, Tab::Recomp, "Recomp");
+        ui.selectable_value(&mut self.tab, Tab::Deps, "Dependencies");
                 ui.selectable_value(&mut self.tab, Tab::Tools, "Tools");
                 ui.selectable_value(&mut self.tab, Tab::Guides, "Guides");
                 ui.selectable_value(&mut self.tab, Tab::Console, "Console");
@@ -3416,6 +3545,7 @@ impl eframe::App for App {
             Tab::Agent => self.agent_tab(ui),
             Tab::Crossport => self.crossport_tab(ui),
             Tab::Recomp => self.recomp_tab(ui),
+            Tab::Deps => self.deps_tab(ui),
             Tab::Tools => self.tools_tab(ui),
             Tab::Guides => self.guides_tab(ui),
             Tab::Console => self.console_tab(ui),

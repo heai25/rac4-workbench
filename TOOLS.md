@@ -240,6 +240,144 @@ panel ▶.
   config, `build.sh`, `match_map.py --write`, and `progress.py --write` for
   both versions.
 
+## Full catalog — every tool in `tools/`
+
+The eight tools above are the workbench-driven core. The rest of the repo's
+tooling, grouped by role:
+
+### Catalogues and inventories
+
+- **`inventory.py`** — every function of the programs of one disc, found from
+  the binaries alone; writes `config/<version>/inventory.tsv`.
+- **`gen_function_list.py`** — writes `config/functions.tsv`: every function
+  splat found (name, address, size, segment). Names/addresses/sizes only, no
+  retail bytes, so it is committed; the progress report reads it.
+- **`level_catalogue.py`** — every distinct function of the levels once, plus
+  frontbin's pairs; feeds `config/overlay_functions.tsv` (the Levels tab's
+  denominator).
+- **`find_functions.py`** — finds function boundaries in a level `.text`
+  section (handling data embedded inside functions) and writes
+  `config/symbol_addrs.txt`.
+- **`layout.py`** — the level id ↔ directory ↔ src mapping (`L01` →
+  `1_dreadzone_station` → `src/overlays/l01_dreadzone_station`).
+- **`gen_progress_report.py`** — overlay id/directory helpers for the progress
+  report generation.
+- **`gen_overlay_asm.py`** — generates the overlay assembly and reports
+  functions that contain invalid instructions (data embedded in them).
+- **`asm_programs.py`** — the assembly of a disc's programs, one `.s` per
+  function, from the dumps.
+
+### Image, ELF and library tools
+
+- **`unpack_wad.py`** — unpacks the retail image (the `WAD` header inside
+  `.rodata` of the unpacked blob) into sections.
+- **`split_image.py`** — splits the unpacked retail image into its sections
+  and rebuilds an ELF from the 16-byte-header custom executable format.
+- **`split_overlays.py`** — `(address, size, code)` rows of one `.text`
+  section for overlay analysis.
+- **`elf_layout.py`** — locates compiled functions by their ELF section
+  ownership (which section a function landed in).
+- **`build_levels.py`** — builds a disc's programs from their assembly and
+  checks each against the disc.
+- **`map_archive.py`** — pairs the functions of a Sony library archive
+  (libc.a, libm.a, …) with retail functions by masked code; writes
+  `config/<name>.tsv` (member, symbol, address, size).
+- **`map_libgcc.py`** — same for the libgcc objects (`build/libgcc/*.o`);
+  writes `config/libgcc.tsv`.
+
+### Matching, diffing and audits
+
+- **`audit_matches.py`** — checks every compiled function against the retail
+  image: reads `build/obj/*.o` (from `build.sh`) and compares each
+  `func_XXXXXXXX` with the retail bytes at that address. The audit the repo's
+  verdicts are judged by.
+- **`diff_func.py`** — shows one compiled function next to the retail one,
+  word by word; `=` marks words equal after masking relocatable fields, `!`
+  marks differences.
+- **`check_func.py`** — try C for one function against a disc's bytes; prints
+  the work left with its assembly.
+- **`compare_variants.py`** — compares compiler variants against retail
+  functions from a SPEC.tsv (`name<TAB>retail_addr_hex` rows).
+- **`try_variants.py`** — tries several C variants of the same function
+  (v1, v2, … in one file) against retail in one go.
+- **`audit_relocs.py`** — address → digest of every function of one overlay,
+  and how often each digest occurs (relocation audit).
+- **`audit_pal_relocs.py`** — audits relocation targets of exact C written for
+  the PAL disc.
+- **`check_pal_signatures.py`** — checks PAL function prototypes against
+  `config/pal/signatures.tsv`.
+- **`retail.py`** — helper module: reads the retail image's sections and
+  compares code with relocatable fields masked (`normalise()`: opcode and
+  registers kept; j/jal targets, `lui` and load immediates masked).
+- **`dnas.py`** — the protected blocks of level 39's DNAS client code and the
+  build step that makes them.
+
+### EE compiler and assembler profiles
+
+- **`eeas.py`** — Sony's assembler, ee-as 2.10-ee-001003-1, for the `@eeas`
+  profile marker.
+- **`ee296.py`** — original EE-GCC 2.96 profile (distinct from the mislabeled
+  local SN directory).
+- **`ee29_01.py`** — runs the pinned, isolated Linux EE-GCC 2.9-ee-991111-01
+  C compiler.
+- **`ee32_030210.py`** / **`ee32_030926.py`** / **`ee32_040921.py`** — the
+  pinned original EE-GCC 3.2 beta profiles (030210 on Windows, 030926 and
+  040921 isolated), each without output edits.
+- **`ps2eeas_dli.py`** — ps2eeas's instruction handling for `dli R, C`.
+- **`ps2eeas_lis.py`** — expands single-precision `li.s` constants the way
+  retail's assembler did.
+- **`ps2eeas_nops.py`** — the nop-padding ps2eeas inserted after labels and
+  FP compare/branch pairs (rule set used to reproduce retail assembly).
+- **`ps2eeas_sdata.py`** — section tracking (`(current, previous)` after a
+  directive line) for `.sdata` emission.
+- **`ps2eeas_stabs.py`** — drops the stabs debug directives of `-g` builds
+  while keeping their labels.
+
+### Cross-port, recompiler and agent
+
+- **`crossport_tool.py`** — cross-port donor matcher: joins RAC4 functions
+  against public decomp catalogues (drives the **Cross-port** tab).
+- **`convert_gl_to_us.py`** — joins the decomp's `config/pal/map.tsv` and
+  `config/us/map.tsv` to translate ratchet-gladiator-native's
+  `fn_bounds_gl.tsv` and `port/stubs.txt` to USA Ratchet: Deadlocked
+  (SCUS-97465); writes `fn_bounds_us.tsv` and `stubs_us.txt` and reports any
+  unmapped PAL-specific addresses.
+- **`adopt_foreign.py`** — pulls matched functions (and their fixes) out of a
+  collaborator's branch: scans a foreign ref vs local using each side's
+  `map.tsv`, classifies same/missing/theirs-match/both-match/local-match, and
+  `--apply` copies only the adopt paths, never touching local matches or
+  uncommitted work.
+- **`decomp_agent_tool.py`** — the RAC4 decomp agent tool: discovers unmatched
+  functions, decodes R5900 asm, drives the matching loop.
+- **`install_decomp_agent.py`** — bootstraps the RAC4 decomp agent: checks
+  tools, sets the repo-local git author.
+- **`rac4_mcp_server.py`** — Strata AI MCP server for rac4-decomp: exposes the
+  decomp agent tools over MCP.
+
+### Build helpers and shell scripts
+
+- **`build_all.sh`** — build everything (main + libraries + levels) in order.
+- **`cc.sh`** — the SN ProDG `ee-gcc` 2.95.3 wrapper every compile goes
+  through (32-bit drivers get Windows absolute paths).
+- **`build_libgcc.sh`** / **`build_libm.sh`** — build libgcc and libm the same
+  way as `build.sh`.
+- **`setup_asm.sh`** — sets up the retail disassembly (`asm/`).
+- **`get_newlib.sh`** — fetches the newlib sources the library builds need.
+- **`elf_test_objects.py`** — small synthetic ELF32/MIPS objects for reader and
+  assembler regression tests.
+
+### Tests
+
+- **`test_*.py`** (16 files) — regression tests for the tooling itself:
+  `test_audit_relocs.py`, `test_audit_pal_relocs.py`, `test_cc_routes.py`,
+  `test_crossport_tool.py`, `test_ee29_01.py`, `test_ee32_040921.py`,
+  `test_ee32_profiles.py`, `test_elf_layout.py`, `test_function_readers.py`,
+  `test_inventory_proven.py`, `test_layout_definitions.py`,
+  `test_match_map.py`, `test_nonmatching.py`, `test_pal_signatures.py`,
+  `test_ps2eeas_nops.py`, `test_try_func.py`, `test_wave_plain.py`.
+
+---
+
 ## How the switch panel works
 
 `src/toolkit.rs` is the source of truth for the Tools panel: every tool has an
@@ -252,7 +390,7 @@ Console tab.
 
 ---
 
-*Generated 2026-12-14 from `src/toolkit.rs`, the repo tool scripts' own
+*Generated 2026-12-15 from `src/toolkit.rs`, the repo tool scripts' own
 docstrings, and the verified command shapes. The Tools tab renders this file
 via `include_str!`. If the switch table or a tool's interface changes, update
 this page in the same commit.*
