@@ -1,8 +1,8 @@
-# name	source_file	size	place	status
 ﻿# name	source_file	size	place	status
 ï»¿# name	source_file	size	place	status
 Ã¯Â»Â¿# name	source_file	size	place	status
 ÃƒÂ¯Ã‚Â»Ã‚Â¿# name	source_file	size	place	status
+ÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â»Ãƒâ€šÃ‚Â¿# name	source_file	size	place	status
 func_004C5650	src/pal/game/004C5650.c	3400	main:.text:004C5650:3400,frontbin:.text:004C4F10:3400	deferred:us-no-place
 func_00507CD0__pal	src/pal/game/00507CD0.c	3344	main:.text:00507CD0:3344,frontbin:.text:005075D0:3344	deferred:us-no-place
 func_01EDDFD8	src/pal/net/01EDDFD8.c	2784	main:net.text:01EDDFD8:2784	tried:COMPILE
@@ -1169,7 +1169,7 @@ func_L01_004DA1D0	src/pal/overlays/shared/L01_004DA1D0.c	112	level_01:.text:004D
 func_L01_0055B6A8	src/pal/overlays/shared/L01_0055B6A8.c	112	level_01:.text:0055B6A8:112,level_02:.text:0050DA48:112,level_04:.text:0050DCB0:112,level_05:.text:00532060:112,level_06:.text:005058E8:112,level_07:.text:004F6B28:112,level_08:.text:0050ECA8:112,level_10:.text:00519BE8:112,level_11:.text:00506598:112,level_13:.text:00520500:112,level_14:.text:00518C70:112,level_15:.text:0052AE30:112,level_41:.text:004D46E0:112	deferred:overlay-no-us-place
 func_L02_004C6B18	src/pal/overlays/shared/L02_004C6B18.c	112	level_02:.text:004C6B18:112	deferred:overlay-no-us-place
 func_L06_00401BE0	src/pal/overlays/l06_temple_of_shaar/L06_00401BE0.c	112	level_06:.text:00401BE0:112	deferred:overlay-no-us-place
-func_00122020__pal	src/pal/core/00122020.c	108	main:core.text:00122020:108	exact
+func_00122020	src/core/00122020.c	108	main:core.text:00122020:108	exact
 func_003FD188	src/pal/game/003FD188.c	108	main:.text:003FD188:108	tried:COMPILE
 func_0040A3F8	src/pal/game/0040A3F8.c	108	main:.text:0040A3F8:108,frontbin:.text:0040A178:108	deferred:us-no-place
 func_01EF2190	src/pal/net/01EF2190.c	108	main:net.text:01EF2190:108	tried:COMPILE
