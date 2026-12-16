@@ -74,6 +74,7 @@ enum Tab {
     Ghidra,
     Agent,
     Crossport,
+    Recomp,
     Tools,
     Guides,
     Console,
@@ -978,6 +979,67 @@ impl App {
             ),
             Err(e) => format!("run failed: {e}"),
         };
+    }
+
+    /// Recompiler data from ratchet-gladiator-native: pre-generated recompiled
+    /// crates, bounds/stubs tables, and pointers into the cloned recompiler repos.
+    fn recomp_tab(&mut self, ui: &mut egui::Ui) {
+        ui.heading("Recompiler data (ratchet-gladiator-native)");
+        ui.label(
+            RichText::new(
+                "Static-recompiled game code + tables fetched from the gladiator-native recompiler. \
+                 recgen's ISO reader gates on SCES-50916 / SCUS-97199, so fresh full-game runs need \
+                 the disc-reader adaptation; the pre-generated crates and bounds below are usable now.",
+            )
+            .weak(),
+        );
+        ui.separator();
+        let port = std::path::Path::new(
+            r"C:\Users\irish\Desktop\strata-ai\recompilers\ratchet-gladiator-native\port",
+        );
+        let rec = port.join("gen_gl").join("rec");
+        let out = std::path::Path::new(
+            r"C:\Users\irish\Desktop\strata-ai\recompilers\rac4-rec-data",
+        );
+        let n_crates = std::fs::read_dir(&rec)
+            .map(|rd| rd.filter_map(|e| e.ok()).filter(|e| e.path().is_dir()).count())
+            .unwrap_or(0);
+        let n_pal = std::fs::read_to_string(port.join("fn_bounds_gl.tsv"))
+            .map(|s| s.lines().count())
+            .unwrap_or(0);
+        let n_us = std::fs::read_to_string(out.join("fn_bounds_us.tsv"))
+            .map(|s| s.lines().count())
+            .unwrap_or(0);
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(format!("rec crates: {n_crates} (boot + level 1, pre-generated)")).strong());
+            ui.label(RichText::new(format!("PAL bounds: {n_pal}")).weak());
+            ui.label(RichText::new(format!("US bounds: {n_us}")).weak());
+        });
+        ui.horizontal(|ui| {
+            if ui.button("Open rec data").clicked() {
+                let _ = std::process::Command::new("explorer").arg(out.display().to_string()).spawn();
+            }
+            if ui.button("Open port dir").clicked() {
+                let _ = std::process::Command::new("explorer").arg(port.display().to_string()).spawn();
+            }
+        });
+        ui.separator();
+        ui.label(RichText::new("crates").strong());
+        egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+            if let Ok(rd) = std::fs::read_dir(&rec) {
+                let mut names: Vec<String> = rd
+                    .filter_map(|e| e.ok())
+                    .filter(|e| e.path().is_dir())
+                    .map(|e| e.file_name().to_string_lossy().into_owned())
+                    .collect();
+                names.sort();
+                for n in names {
+                    ui.label(RichText::new(n).monospace().small());
+                }
+            } else {
+                ui.label(RichText::new("no rec crates found").weak());
+            }
+        });
     }
 
     fn ghidra_tab(&mut self, ui: &mut egui::Ui) {
@@ -3330,6 +3392,7 @@ impl eframe::App for App {
                 ui.selectable_value(&mut self.tab, Tab::Ghidra, "Ghidra");
                 ui.selectable_value(&mut self.tab, Tab::Agent, "Agent");
                 ui.selectable_value(&mut self.tab, Tab::Crossport, "Cross-port");
+                ui.selectable_value(&mut self.tab, Tab::Recomp, "Recomp");
                 ui.selectable_value(&mut self.tab, Tab::Tools, "Tools");
                 ui.selectable_value(&mut self.tab, Tab::Guides, "Guides");
                 ui.selectable_value(&mut self.tab, Tab::Console, "Console");
@@ -3352,6 +3415,7 @@ impl eframe::App for App {
             Tab::Ghidra => self.ghidra_tab(ui),
             Tab::Agent => self.agent_tab(ui),
             Tab::Crossport => self.crossport_tab(ui),
+            Tab::Recomp => self.recomp_tab(ui),
             Tab::Tools => self.tools_tab(ui),
             Tab::Guides => self.guides_tab(ui),
             Tab::Console => self.console_tab(ui),
