@@ -130,6 +130,9 @@ struct App {
     active: Vec<Running>,
     last: Option<Cmd>,
     tab: Tab,
+    // the tab shown in the previous frame: entering the Progress tab reloads the reports, so a
+    // commit that refreshed them shows up without hunting for the Refresh button
+    last_tab: Tab,
     // Dependencies tab: detected build-prerequisite lines (None = not probed yet)
     deps_cache: Option<Vec<String>>,
     scan: Arc<Mutex<Scan>>,
@@ -222,6 +225,7 @@ impl App {
             active: Vec::new(),
             last: None,
             tab: Tab::Setup,
+            last_tab: Tab::Setup,
             deps_cache: None,
             scan: Arc::new(Mutex::new(Scan { rows: Vec::new(), busy: false, gen: 0 })),
             rows: Vec::new(),
@@ -3644,7 +3648,13 @@ impl eframe::App for App {
             .show(ctx, |ui| self.side(ui));
         egui::CentralPanel::default().show(ctx, |ui| match self.tab {
             Tab::Setup => self.setup_tab(ui),
-            Tab::Progress => self.progress_tab(ui),
+            Tab::Progress => {
+                // entering the tab: reload the reports so whatever a commit refreshed is visible
+                if self.last_tab != Tab::Progress {
+                    self.refresh();
+                }
+                self.progress_tab(ui)
+            }
             Tab::Functions => self.functions_tab(ui),
             Tab::Levels => self.levels_tab(ui),
             Tab::Try => self.try_tab(ui),
@@ -3660,6 +3670,7 @@ impl eframe::App for App {
             Tab::Guides => self.guides_tab(ui),
             Tab::Console => self.console_tab(ui),
         });
+        self.last_tab = self.tab;
         if self.s != self.saved {
             settings::save(&self.s);
             self.saved = self.s.clone();
