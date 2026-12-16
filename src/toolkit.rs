@@ -97,6 +97,95 @@ pub const TOOLS: &[Tool] = &[
         help: "prepare, check and adopt auto-generated structs",
         opts: &[],
     },
+    Tool {
+        id: "audit",
+        name: "audit_matches.py",
+        help: "check every compiled function against the retail image (build/obj)",
+        opts: &[],
+    },
+    Tool {
+        id: "difffunc",
+        name: "diff_func.py",
+        help: "show one compiled function next to retail, word by word",
+        opts: &[
+            ToolOpt { id: "func", label: "function", kind: OptKind::Text("func name"), help: "e.g. func_00473A88; empty uses the Try tab's function", default_on: false, default_value: "" },
+        ],
+    },
+    Tool {
+        id: "checkfunc",
+        name: "check_func.py",
+        help: "try C for one function against a disc's bytes",
+        opts: &[
+            ToolOpt { id: "func", label: "function", kind: OptKind::Text("func name"), help: "the function to check; empty uses the Try tab's", default_on: false, default_value: "" },
+            ToolOpt { id: "diff", label: "--diff", kind: OptKind::Flag("--diff"), help: "compare against the retail assembly", default_on: false, default_value: "" },
+            ToolOpt { id: "where", label: "--where", kind: OptKind::Flag("--where"), help: "show where the function is placed", default_on: false, default_value: "" },
+        ],
+    },
+    Tool {
+        id: "convert",
+        name: "convert_gl_to_us.py",
+        help: "translate gladiator-native PAL bounds/stubs to SCUS-97465",
+        opts: &[
+            ToolOpt { id: "usmap", label: "US map", kind: OptKind::Text("config/us/map.tsv"), help: "--us-map", default_on: false, default_value: r"C:\Users\irish\OneDrive\Desktop\ratchet-deadlock-port\config\us\map.tsv" },
+            ToolOpt { id: "palmap", label: "PAL map", kind: OptKind::Text("config/pal/map.tsv"), help: "--pal-map", default_on: false, default_value: r"C:\Users\irish\OneDrive\Desktop\ratchet-deadlock-port\config\pal\map.tsv" },
+            ToolOpt { id: "palbounds", label: "PAL bounds", kind: OptKind::Text("fn_bounds_gl.tsv"), help: "--pal-bounds", default_on: false, default_value: r"C:\Users\irish\Desktop\strata-ai\recompilers\ratchet-gladiator-native\port\fn_bounds_gl.tsv" },
+            ToolOpt { id: "palstubs", label: "PAL stubs", kind: OptKind::Text("stubs.txt"), help: "--pal-stubs", default_on: false, default_value: r"C:\Users\irish\Desktop\strata-ai\recompilers\ratchet-gladiator-native\port\stubs.txt" },
+            ToolOpt { id: "outb", label: "out bounds", kind: OptKind::Text("fn_bounds_us.tsv"), help: "--out-bounds", default_on: false, default_value: r"C:\Users\irish\Desktop\strata-ai\recompilers\rac4-rec-data\fn_bounds_us.tsv" },
+            ToolOpt { id: "outs", label: "out stubs", kind: OptKind::Text("stubs_us.txt"), help: "--out-stubs", default_on: false, default_value: r"C:\Users\irish\Desktop\strata-ai\recompilers\rac4-rec-data\stubs_us.txt" },
+        ],
+    },
+    Tool {
+        id: "adopt",
+        name: "adopt_foreign.py",
+        help: "selectively adopt matched functions from a collaborator branch",
+        opts: &[
+            ToolOpt { id: "foreign", label: "foreign ref", kind: OptKind::Text("e.g. sternaljet/decomp/sternaljet-batch1"), help: "--foreign", default_on: false, default_value: "" },
+            ToolOpt { id: "fetch", label: "--fetch", kind: OptKind::Flag("--fetch"), help: "git fetch the foreign ref's remote first", default_on: false, default_value: "" },
+            ToolOpt { id: "apply", label: "--apply", kind: OptKind::Flag("--apply"), help: "copy the ADOPT paths into the working tree", default_on: false, default_value: "" },
+        ],
+    },
+    Tool {
+        id: "xport",
+        name: "crossport_tool.py",
+        help: "cross-port donor matcher status/index/match",
+        opts: &[
+            ToolOpt { id: "status", label: "--status", kind: OptKind::Flag("--status"), help: "print donor match status", default_on: true, default_value: "" },
+            ToolOpt { id: "index", label: "--index", kind: OptKind::Flag("--index"), help: "rebuild the donor index", default_on: false, default_value: "" },
+            ToolOpt { id: "match", label: "--match", kind: OptKind::Flag("--match"), help: "run the match pass", default_on: false, default_value: "" },
+        ],
+    },
+    Tool {
+        id: "inventory",
+        name: "inventory.py",
+        help: "every function of a disc's programs, from the binaries alone",
+        opts: &[
+            ToolOpt { id: "write", label: "--write", kind: OptKind::Flag("--write"), help: "rewrite config/<version>/inventory.tsv", default_on: false, default_value: "" },
+        ],
+    },
+    Tool {
+        id: "genflist",
+        name: "gen_function_list.py",
+        help: "write config/functions.tsv (name/address/size catalog)",
+        opts: &[],
+    },
+    Tool {
+        id: "buildlevels",
+        name: "build_levels.py",
+        help: "build a disc's programs from their assembly and check each",
+        opts: &[
+            ToolOpt { id: "asm", label: "--asm", kind: OptKind::Flag("--asm"), help: "write each target's assembly first", default_on: false, default_value: "" },
+            ToolOpt { id: "jobs", label: "parallel", kind: OptKind::Value("jobs"), help: "-P N", default_on: false, default_value: "4" },
+        ],
+    },
+    Tool {
+        id: "unpackwad",
+        name: "unpack_wad.py",
+        help: "unpack the retail image into its sections",
+        opts: &[
+            ToolOpt { id: "src", label: "src", kind: OptKind::Text("image path"), help: "argv 1; empty uses the tool default (baserom/SCUS_974.65)", default_on: false, default_value: "" },
+            ToolOpt { id: "dst", label: "dst", kind: OptKind::Text("output path"), help: "argv 2; empty uses <src>.unpacked", default_on: false, default_value: "" },
+        ],
+    },
 ];
 
 /// The switch key for a tool's enable state.

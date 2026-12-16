@@ -1621,6 +1621,115 @@ impl App {
                 let c = self.py(vec!["tools/auto_structs.py".to_string(), "check".to_string()], "auto_structs check");
                 self.run(c);
             }
+            "audit" => {
+                let c = self.py(vec!["tools/audit_matches.py".to_string()], "audit_matches");
+                self.run(c);
+            }
+            "difffunc" => {
+                let name = if val(&self.s, "func").is_empty() { self.try_func.clone() } else { val(&self.s, "func") };
+                if name.is_empty() {
+                    jobs::note(&self.log, "pick a function in the Try tab or set the function switch");
+                    return;
+                }
+                let c = self.py(vec!["tools/diff_func.py".to_string(), name], &format!("diff {name}"));
+                self.run(c);
+            }
+            "checkfunc" => {
+                let name = if val(&self.s, "func").is_empty() { self.try_func.clone() } else { val(&self.s, "func") };
+                if name.is_empty() {
+                    jobs::note(&self.log, "pick a function in the Try tab or set the function switch");
+                    return;
+                }
+                let mut args = vec!["tools/check_func.py".to_string(), name.clone()];
+                if on(&self.s, "diff") {
+                    args.push("--diff".to_string());
+                }
+                if on(&self.s, "where") {
+                    args.push("--where".to_string());
+                }
+                let c = self.py(args, &format!("check {name}"));
+                self.run(c);
+            }
+            "convert" => {
+                let mut args = vec!["tools/convert_gl_to_us.py".to_string()];
+                for (opt, flag) in [("usmap", "--us-map"), ("palmap", "--pal-map"), ("palbounds", "--pal-bounds"), ("palstubs", "--pal-stubs"), ("outb", "--out-bounds"), ("outs", "--out-stubs")] {
+                    let v = val(&self.s, opt);
+                    if !v.is_empty() {
+                        args.push(flag.to_string());
+                        args.push(v);
+                    }
+                }
+                let c = self.py(args, "convert_gl_to_us");
+                self.run(c);
+            }
+            "adopt" => {
+                let foreign = val(&self.s, "foreign");
+                if foreign.is_empty() {
+                    jobs::note(&self.log, "set the foreign ref switch (e.g. sternaljet/decomp/sternaljet-batch1)");
+                    return;
+                }
+                let mut args = vec!["tools/adopt_foreign.py".to_string(), "--foreign".to_string(), foreign];
+                if on(&self.s, "fetch") {
+                    args.push("--fetch".to_string());
+                }
+                if on(&self.s, "apply") {
+                    args.push("--apply".to_string());
+                }
+                let c = self.py(args, "adopt_foreign");
+                self.run(c);
+            }
+            "xport" => {
+                let mut args = vec!["tools/crossport_tool.py".to_string()];
+                if on(&self.s, "status") {
+                    args.push("--status".to_string());
+                }
+                if on(&self.s, "index") {
+                    args.push("--index".to_string());
+                }
+                if on(&self.s, "match") {
+                    args.push("--match".to_string());
+                }
+                let c = self.py(args, "crossport_tool");
+                self.run(c);
+            }
+            "inventory" => {
+                let mut args = vec!["tools/inventory.py".to_string()];
+                if on(&self.s, "write") {
+                    args.push("--write".to_string());
+                }
+                let c = self.py(args, "inventory");
+                self.run(c);
+            }
+            "genflist" => {
+                let c = self.py(vec!["tools/gen_function_list.py".to_string()], "gen_function_list");
+                self.run(c);
+            }
+            "buildlevels" => {
+                let mut args = vec!["tools/build_levels.py".to_string()];
+                if on(&self.s, "asm") {
+                    args.push("--asm".to_string());
+                }
+                let jobs_n = val(&self.s, "jobs");
+                if !jobs_n.is_empty() {
+                    args.push("-P".to_string());
+                    args.push(jobs_n);
+                }
+                let c = self.py(args, "build_levels");
+                self.run(c);
+            }
+            "unpackwad" => {
+                let mut args = vec!["tools/unpack_wad.py".to_string()];
+                let src = val(&self.s, "src");
+                let dst = val(&self.s, "dst");
+                if !src.is_empty() {
+                    args.push(src);
+                    if !dst.is_empty() {
+                        args.push(dst);
+                    }
+                }
+                let c = self.py(args, "unpack_wad");
+                self.run(c);
+            }
             _ => jobs::note(&self.log, format!("no default action for {}", tool.name)),
         }
     }
