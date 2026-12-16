@@ -37,6 +37,12 @@ const FILTERS: &[&str] = &[
     "other",
     "none",
 ];
+const CC_KINDS: &[&str] = &[
+    "all with C code",
+    "map says match",
+    "check vs progress",
+    "every function",
+];
 
 #[derive(Clone)]
 struct Cmd {
@@ -66,6 +72,8 @@ enum Tab {
     Setup,
     Progress,
     Functions,
+    CCode,
+    Upstream,
     Levels,
     Try,
     Waves,
@@ -161,6 +169,21 @@ struct App {
     f_max: String,
     page: usize,
     selected: Option<FnRow>,
+    // c code tab: compiled-C browser + cross-check against the Progress report
+    cc_text: String,
+    cc_kind: usize,
+    cc_sel: Option<String>,
+    cc_code: String,
+    cc_code_for: String,
+    cc_page: usize,
+    cc_stats: Option<(usize, usize, usize, usize, usize, usize)>,
+    cc_stats_gen: u64,
+    // upstream tab: live compare vs the upstream repo + retrieve missing files
+    up_ref: String,
+    up_entries: Vec<(String, String)>,
+    up_sel: std::collections::HashSet<String>,
+    up_text: String,
+    up_status: String,
     // try
     try_func: String,
     try_file: String,
@@ -249,6 +272,19 @@ impl App {
             f_max: "400".to_string(),
             page: 0,
             selected: None,
+            cc_text: String::new(),
+            cc_kind: 0,
+            cc_sel: None,
+            cc_code: String::new(),
+            cc_code_for: String::new(),
+            cc_page: 0,
+            cc_stats: None,
+            cc_stats_gen: 0,
+            up_ref: "gitea/main".to_string(),
+            up_entries: Vec::new(),
+            up_sel: std::collections::HashSet::new(),
+            up_text: String::new(),
+            up_status: String::new(),
             try_func: String::new(),
             try_file: "p1.c".to_string(),
             try_text: String::new(),
@@ -1735,6 +1771,32 @@ impl App {
                 let c = self.py(args, "unpack_wad");
                 self.run(c);
             }
+            "rs2c" => {
+                let input = val(&self.s, "input");
+                if input.is_empty() {
+                    jobs::note(&self.log, "set the rs2c input switch (a clean-Rust .rs file or directory)");
+                    return;
+                }
+                let mut args = vec!["tools/rs2c_convert.py".to_string(), input];
+                let endpoint = val(&self.s, "endpoint");
+                if !endpoint.is_empty() {
+                    args.push("--endpoint".to_string());
+                    args.push(endpoint);
+                }
+                let model = val(&self.s, "model");
+                if !model.is_empty() {
+                    args.push("--model".to_string());
+                    args.push(model);
+                }
+                if on(&self.s, "check") {
+                    args.push("--check".to_string());
+                }
+                if on(&self.s, "force") {
+                    args.push("--force".to_string());
+                }
+                let c = self.py(args, "rs2c_convert");
+                self.run(c);
+            }
             _ => jobs::note(&self.log, format!("no default action for {}", tool.name)),
         }
     }
@@ -2362,6 +2424,442 @@ impl App {
                 }
             });
         }
+    }
+
+    /// C code tab: every function whose C is in the build tree, the source of the
+    /// selected one, and a cross-check of the tree against the Progress tab's
+    /// report.json numbers (matched counts, missing files, stale map rows).
+    fn ccode_tab(&mut self, ui: &mut egui::Ui) {
+        let root = settings::repo(&self.s);
+        ui.horizontal(|ui| {
+            ui.add(
+                egui::TextEdit::singleline(&mut self.cc_text)
+                    .hint_text("filter name or src…")
+                    .desired_width(220.0),
+            );
+            egui::ComboBox::from_id_salt("cc_kind")
+                .selected_text(CC_KINDS[self.cc_kind])
+                .show_ui(ui, |ui| {
+                    for (i, k) in CC_KINDS.iter().enumerate() {
+                        ui.selectable_value(&mut self.cc_kind, i, *k);
+                    }
+                });
+            ui.separator();
+            ui.label("version");
+            if ui
+                .selectable_value(&mut self.s.version, "us".to_string(), "us")
+                .clicked()
+            {
+                self.rescan();
+            }
+            if ui
+                .selectable_value(&mut self.s.version, "pal".to_string(), "pal")
+                .clicked()
+            {
+                self.rescan();
+            }
+            if ui.button("Rescan").clicked() {
+                self.rescan();
+            }
+            if ui.button("Recheck").clicked() {
+                self.cc_stats = None;
+            }
+            if ui.button("Reload reports").clicked() {
+                self.refresh();
+            }
+        });
+
+        // cached cross-check: (with C, map-match, missing file, defined-unmapped,
+        // closeness<100, catalog total), recomputed when the scan generation changes
+        if self.cc_stats.is_none() || self.cc_stats_gen != self.rows_gen {
+            let mut n_c = 0usize;
+            let mut n_match = 0usize;
+            let mut missing = 0usize;
+            let mut unmapped = 0usize;
+            let mut low = 0usize;
+            for r in &self.rows {
+                if r.defined || !r.src.is_empty() {
+                    n_c += 1;
+                }
+                if r.status == "match" {
+                    n_match += 1;
+                    if !r.src.is_empty() && !root.join(&r.src).exists() {
+                        missing += 1;
+                    }
+                    if r.closeness > 0.0 && r.closeness < 100.0 {
+                        low += 1;
+                    }
+                }
+                if r.defined && r.status != "match" {
+                    unmapped += 1;
+                }
+            }
+            self.cc_stats = Some((n_c, n_match, missing, unmapped, low, self.rows.len()));
+            self.cc_stats_gen = self.rows_gen;
+        }
+        let (n_c, n_match, missing, unmapped, low, total) =
+            self.cc_stats.unwrap_or((0, 0, 0, 0, 0, 0));
+
+        // cross-check strip: what the Progress tab reports vs what the tree holds
+        ui.horizontal(|ui| {
+            let rep = if self.s.version == "pal" {
+                self.pal.as_ref()
+            } else {
+                self.report.as_ref()
+            };
+            match rep {
+                Some(rep) => ui.label(
+                    RichText::new(format!(
+                        "Progress tab: {} / {} functions matched · {:.2}% code  [{}]",
+                        rep.overall.matched_functions,
+                        rep.overall.total_functions,
+                        rep.overall.code_percent,
+                        if self.s.version == "pal" {
+                            "progress/pal/report.json"
+                        } else {
+                            "progress/report.json"
+                        }
+                    ))
+                    .small(),
+                ),
+                None => ui.label(
+                    RichText::new("Progress report not loaded — hit Reload reports")
+                        .weak()
+                        .small(),
+                ),
+            };
+            ui.separator();
+            ui.label(
+                RichText::new(format!(
+                    "C scan: {} functions with C · {} map-match · {} discrepancies (missing file {} / defined-not-mapped {} / under 100% {}) of {} catalogued",
+                    n_c,
+                    n_match,
+                    missing + unmapped + low,
+                    missing,
+                    unmapped,
+                    low,
+                    total
+                ))
+                .small(),
+            );
+        });
+        if self.rows.is_empty() {
+            ui.label(
+                RichText::new("No scan loaded yet — hit Rescan (it walks src/ and the maps; a few seconds).")
+                    .weak(),
+            );
+        }
+
+        // filtered list
+        let needle = self.cc_text.to_lowercase();
+        let idx: Vec<usize> = self
+            .rows
+            .iter()
+            .enumerate()
+            .filter(|(_, r)| {
+                let has_c = r.defined || !r.src.is_empty();
+                let kind_ok = match self.cc_kind {
+                    0 => has_c,
+                    1 => r.status == "match",
+                    2 => {
+                        (r.status == "match" && !r.src.is_empty() && !root.join(&r.src).exists())
+                            || (r.defined && r.status != "match")
+                            || (r.status == "match" && r.closeness > 0.0 && r.closeness < 100.0)
+                    }
+                    _ => true,
+                };
+                kind_ok
+                    && (needle.is_empty()
+                        || r.name.to_lowercase().contains(&needle)
+                        || r.src.to_lowercase().contains(&needle))
+            })
+            .map(|(i, _)| i)
+            .collect();
+
+        let page = 150;
+        let pages = (idx.len() + page - 1) / page;
+        if self.cc_page >= pages {
+            self.cc_page = pages.saturating_sub(1);
+        }
+        ui.horizontal(|ui| {
+            if ui.button("<").clicked() {
+                self.cc_page = self.cc_page.saturating_sub(1);
+            }
+            ui.label(format!(
+                "page {} / {} · {} rows",
+                self.cc_page + 1,
+                pages.max(1),
+                idx.len()
+            ));
+            if ui.button(">").clicked() {
+                self.cc_page = (self.cc_page + 1).min(pages.saturating_sub(1));
+            }
+        });
+
+        // lazily load the selected function's C source
+        if let Some(sel) = self.cc_sel.clone() {
+            if self.cc_code_for != sel {
+                self.cc_code_for = sel.clone();
+                let src = self
+                    .rows
+                    .iter()
+                    .find(|r| r.name == sel)
+                    .map(|r| r.src.clone())
+                    .unwrap_or_default();
+                self.cc_code = if src.is_empty() {
+                    "(no C source recorded in the map)".to_string()
+                } else {
+                    std::fs::read_to_string(root.join(&src))
+                        .unwrap_or_else(|_| format!("(cannot read {})", src))
+                };
+            }
+        }
+
+        ui.columns(2, |cols| {
+            header(
+                &mut cols[0],
+                &[(22, "name"), (7, "map"), (6, "close"), (6, "area"), (44, "src")],
+            );
+            let dark = cols[0].visuals().dark_mode;
+            let start = self.cc_page * page;
+            egui::ScrollArea::vertical()
+                .auto_shrink([false, false])
+                .show_rows(&mut cols[0], 18.0, (idx.len() - start).min(page), |ui, range| {
+                    for k in range {
+                        let r = &self.rows[idx[start + k]];
+                        let sel = self.cc_sel.as_ref().is_some_and(|s| *s == r.name);
+                        let color = if r.status == "match" {
+                            Level::Build.color(dark)
+                        } else if r.defined {
+                            Level::Warn.color(dark)
+                        } else {
+                            Level::Normal.color(dark)
+                        };
+                        ui.horizontal(|ui| {
+                            let text = RichText::new(format!(
+                                "{:22} {:>7} {:>6.2} {:>6} {:>44}",
+                                r.name,
+                                if r.status.is_empty() { "-" } else { &r.status },
+                                r.closeness,
+                                r.area,
+                                r.src
+                            ))
+                            .monospace()
+                            .color(color);
+                            if ui.selectable_label(sel, text).clicked() {
+                                self.cc_sel = Some(r.name.clone());
+                            }
+                        });
+                    }
+                });
+            let title = self
+                .cc_sel
+                .clone()
+                .unwrap_or_else(|| "select a function to view its C".to_string());
+            cols[1].label(RichText::new(title.as_str()).strong());
+            if let Some(sel) = self.cc_sel.clone() {
+                if let Some(r) = self.rows.iter().find(|r| r.name == sel) {
+                    cols[1].label(
+                        RichText::new(format!(
+                            "{:08X} · {} bytes · {} · map {} · closeness {:.2} · {}",
+                            r.addr,
+                            r.size,
+                            r.area,
+                            if r.status.is_empty() { "-" } else { &r.status },
+                            r.closeness,
+                            r.src
+                        ))
+                        .small()
+                        .weak(),
+                    );
+                    if !r.src.is_empty() && cols[1].button("Open src").clicked() {
+                        open_file(&self.log, &root.join(&r.src));
+                    }
+                }
+            }
+            egui::ScrollArea::vertical()
+                .id_salt("cc_code_area")
+                .auto_shrink([false, false])
+                .show(&mut cols[1], |ui| {
+                    ui.label(RichText::new(self.cc_code.as_str()).monospace().small());
+                });
+        });
+    }
+
+    /// Upstream tab: live-compare the local checkout against the upstream repo
+    /// (default gitea/main), list what we lack / differ, and retrieve selected
+    /// upstream files into the working tree. Files only — the validated map-row
+    /// union stays agent/skill work (upstream-code-grab skill).
+    fn upstream_tab(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal(|ui| {
+            ui.label("upstream ref");
+            ui.add(egui::TextEdit::singleline(&mut self.up_ref).desired_width(170.0));
+            if ui.button("Fetch").clicked() {
+                let remote = self.up_ref.split('/').next().unwrap_or("origin").to_string();
+                let refspec = format!("+refs/heads/*:refs/remotes/{remote}/*");
+                let cmd = self.git(vec!["fetch".to_string(), remote, refspec], "upstream fetch");
+                self.run(cmd);
+            }
+            if ui.button("Compare").clicked() {
+                self.up_compare();
+            }
+        });
+        ui.horizontal(|ui| {
+            ui.add(egui::TextEdit::singleline(&mut self.up_text).hint_text("filter path…").desired_width(240.0));
+            if ui.button("Select missing (A)").clicked() {
+                self.up_sel.clear();
+                for (l, p) in self.up_entries.iter() {
+                    if l == "A" {
+                        self.up_sel.insert(p.clone());
+                    }
+                }
+            }
+            if ui.button("Clear selection").clicked() {
+                self.up_sel.clear();
+            }
+            let na = self.up_entries.iter().filter(|(l, _)| l == "A").count();
+            let nm = self.up_entries.iter().filter(|(l, _)| l == "M").count();
+            let nd = self.up_entries.iter().filter(|(l, _)| l == "D").count();
+            ui.label(
+                RichText::new(format!("A={na} M={nm} D={nd} · selected {}", self.up_sel.len())).small(),
+            );
+        });
+        if !self.up_status.is_empty() {
+            ui.label(RichText::new(self.up_status.as_str()).weak().small());
+        }
+        ui.horizontal(|ui| {
+            if ui.button("Retrieve selected").clicked() {
+                self.up_retrieve();
+            }
+            ui.label(
+                RichText::new("git checkout <ref> -- <paths>: adds missing files and overwrites M/D picks — select deliberately; nothing is committed and maps are untouched")
+                    .weak()
+                    .small(),
+            );
+        });
+        ui.separator();
+        let dark = ui.visuals().dark_mode;
+        header(ui, &[(3, "st"), (100, "path")]);
+        let needle = self.up_text.to_lowercase();
+        let idx: Vec<usize> = self
+            .up_entries
+            .iter()
+            .enumerate()
+            .filter(|(_, (_, p))| needle.is_empty() || p.to_lowercase().contains(&needle))
+            .map(|(i, _)| i)
+            .collect();
+        egui::ScrollArea::vertical()
+            .auto_shrink([false, false])
+            .show_rows(ui, 18.0, idx.len(), |ui, range| {
+                for k in range {
+                    let (l, p) = &self.up_entries[idx[k]];
+                    let sel = self.up_sel.contains(p);
+                    let color = match l.as_str() {
+                        "A" => Level::Build.color(dark),
+                        "M" => Level::Warn.color(dark),
+                        _ => Level::Normal.color(dark),
+                    };
+                    ui.horizontal(|ui| {
+                        let text = RichText::new(format!("{l} {p}")).monospace().color(color);
+                        if ui.selectable_label(sel, text).clicked() {
+                            if sel {
+                                self.up_sel.remove(p);
+                            } else {
+                                self.up_sel.insert(p.clone());
+                            }
+                        }
+                    });
+                }
+            });
+    }
+
+    /// Live compare: HEAD vs the upstream ref; fills up_entries (status, path).
+    fn up_compare(&mut self) {
+        let root = settings::repo(&self.s);
+        let run_git = |args: &[&str]| -> Option<String> {
+            let out = std::process::Command::new("git")
+                .args(args)
+                .current_dir(&root)
+                .creation_flags(0x0800_0000)
+                .output()
+                .ok()?;
+            if !out.status.success() {
+                return None;
+            }
+            Some(String::from_utf8_lossy(&out.stdout).into_owned())
+        };
+        let behind = run_git(&["rev-list", "--count", &format!("HEAD..{}", self.up_ref)]);
+        match run_git(&["diff", "--name-status", "HEAD", &self.up_ref]) {
+            Some(text) => {
+                self.up_entries = text
+                    .lines()
+                    .filter_map(|l| {
+                        let mut it = l.split('\t');
+                        let st = it.next()?.trim().to_string();
+                        let p1 = it.next()?.trim().to_string();
+                        let p2 = it.next().map(|s| s.trim().to_string());
+                        // renames: R<score> old new -> track the new path
+                        if st.starts_with('R') {
+                            if let Some(n) = p2 {
+                                return Some((st, n));
+                            }
+                        }
+                        Some((st, p1))
+                    })
+                    .collect();
+                let na = self.up_entries.iter().filter(|(l, _)| l == "A").count();
+                self.up_status = format!(
+                    "HEAD vs {}: {} entries ({} missing) · {} commits behind upstream",
+                    self.up_ref,
+                    self.up_entries.len(),
+                    na,
+                    behind.as_deref().unwrap_or("?").trim()
+                );
+            }
+            None => {
+                self.up_status =
+                    format!("git diff HEAD vs {} failed — is that ref fetched?", self.up_ref)
+            }
+        }
+    }
+
+    /// Retrieve the selected upstream files into the working tree + index.
+    fn up_retrieve(&mut self) {
+        let root = settings::repo(&self.s);
+        if self.up_sel.is_empty() {
+            self.up_status = "nothing selected".to_string();
+            return;
+        }
+        let paths: Vec<String> = self.up_sel.iter().cloned().collect();
+        let mut done = 0usize;
+        let mut failed = 0usize;
+        for batch in paths.chunks(80) {
+            let out = std::process::Command::new("git")
+                .arg("checkout")
+                .arg(&self.up_ref)
+                .arg("--")
+                .args(batch)
+                .current_dir(&root)
+                .creation_flags(0x0800_0000)
+                .output();
+            match out {
+                Ok(o) if o.status.success() => done += batch.len(),
+                _ => failed += batch.len(),
+            }
+        }
+        let extra = if failed > 0 {
+            format!(" ({failed} failed)")
+        } else {
+            String::new()
+        };
+        self.up_status = format!(
+            "retrieved {done} file(s) from {} into the working tree + index{extra} — commit when ready; maps untouched",
+            self.up_ref
+        );
+        jobs::note(
+            &self.log,
+            format!("upstream retrieve: {done} files from {}{extra}", self.up_ref),
+        );
     }
 
     fn try_tab(&mut self, ui: &mut egui::Ui) {
@@ -3626,6 +4124,8 @@ impl eframe::App for App {
                 ui.selectable_value(&mut self.tab, Tab::Setup, "Setup & build");
                 ui.selectable_value(&mut self.tab, Tab::Progress, "Progress");
                 ui.selectable_value(&mut self.tab, Tab::Functions, "Functions");
+                ui.selectable_value(&mut self.tab, Tab::CCode, "C Code");
+                ui.selectable_value(&mut self.tab, Tab::Upstream, "Upstream");
                 ui.selectable_value(&mut self.tab, Tab::Levels, "Levels");
                 ui.selectable_value(&mut self.tab, Tab::Try, "Try");
                 ui.selectable_value(&mut self.tab, Tab::Waves, "Waves");
@@ -3656,6 +4156,8 @@ impl eframe::App for App {
                 self.progress_tab(ui)
             }
             Tab::Functions => self.functions_tab(ui),
+            Tab::CCode => self.ccode_tab(ui),
+            Tab::Upstream => self.upstream_tab(ui),
             Tab::Levels => self.levels_tab(ui),
             Tab::Try => self.try_tab(ui),
             Tab::Waves => self.waves_tab(ui),

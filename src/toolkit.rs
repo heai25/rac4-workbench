@@ -186,6 +186,18 @@ pub const TOOLS: &[Tool] = &[
             ToolOpt { id: "dst", label: "dst", kind: OptKind::Text("output path"), help: "argv 2; empty uses <src>.unpacked", default_on: false, default_value: "" },
         ],
     },
+    Tool {
+        id: "rs2c",
+        name: "rs2c_convert.py",
+        help: "batch-convert clean Rust .rs to C99 via a local LLM (parallel + resume + clang gate); NOT for generated recompiler output",
+        opts: &[
+            ToolOpt { id: "input", label: "input", kind: OptKind::Text(".rs file or dir"), help: "argv 1; Rust file or directory to convert", default_on: false, default_value: "" },
+            ToolOpt { id: "endpoint", label: "--endpoint", kind: OptKind::Text("LLM URL"), help: "OpenAI-compatible chat/completions URL", default_on: false, default_value: "http://127.0.0.1:11434/v1/chat/completions" },
+            ToolOpt { id: "model", label: "--model", kind: OptKind::Text("model"), help: "model name your server serves", default_on: false, default_value: "qwen" },
+            ToolOpt { id: "check", label: "--check", kind: OptKind::Flag("--check"), help: "clang -fsyntax-only gate on each .c", default_on: true, default_value: "" },
+            ToolOpt { id: "force", label: "--force", kind: OptKind::Flag("--force"), help: "ignore the resume cache", default_on: false, default_value: "" },
+        ],
+    },
 ];
 
 /// The switch key for a tool's enable state.

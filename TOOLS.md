@@ -388,12 +388,12 @@ out of the box, and **All off** clears the table. The **▶** button runs the
 tool with exactly the current flags, and every run appears colour-coded in the
 Console tab.
 
-The panel carries 18 tools: the eight driven from tabs above, plus
+The panel carries 19 tools: the eight driven from tabs above, plus
 `audit_matches.py`, `diff_func.py`, `check_func.py`, `convert_gl_to_us.py`
 (with the map.tsv / bounds / stubs paths prefilled), `adopt_foreign.py`
 (`--foreign` ref, `--fetch`, `--apply`), `crossport_tool.py` (`--status`,
 `--index`, `--match`), `inventory.py` (`--write`), `gen_function_list.py`,
-`build_levels.py` (`--asm`, `-P`), and `unpack_wad.py` (src/dst paths). The
+`build_levels.py` (`--asm`, `-P`), `unpack_wad.py` (src/dst paths), and `rs2c_convert.py` (input path, `--endpoint`, `--model`, `--check`, `--force`). The
 remaining repo scripts are libraries, compiler profiles, or tests with no
 standalone run action; they are catalogued above and run from a terminal.
 
