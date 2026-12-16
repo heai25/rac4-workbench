@@ -531,7 +531,7 @@ func_L00_006FAC10	src/pal/overlays/shared/L00_006FAC10.c	300	level_00:.text:006F
 func_L01_004561B8	src/pal/overlays/l01_dreadzone_station/L01_004561B8.c	300	level_01:.text:004561B8:300	deferred:overlay-no-us-place
 func_L01_0058CA00	src/pal/overlays/shared/L01_0058CA00.c	300	level_01:.text:0058CA00:300	deferred:overlay-no-us-place
 func_00147098	src/pal/core/00147098.c	296	main:core.text:00147098:296	exact
-func_00409728	src/pal/game/00409540.c	296	main:.text:00409728:296,frontbin:.text:004094A8:296	deferred:us-no-place
+func_00409728	src/pal/game/00409540.c	296	main:.text:00409728:296,frontbin:.text:004094A8:296	deferred:interior-confirmed
 func_004A3408	src/pal/game/004A3408.c	296	main:.text:004A3408:296,frontbin:.text:004A2CC8:296	deferred:us-no-place
 func_004FD1D0	src/pal/game/004FD1D0.c	296	main:.text:004FD1D0:296,frontbin:.text:004FCAD0:296	deferred:us-no-place
 func_L00_004FA560	src/pal/overlays/l00_multiplayer_menu/L00_004F9F08.c	296	level_00:.text:004FA560:296	deferred:overlay-no-us-place
@@ -599,9 +599,9 @@ func_004F5AF8	src/pal/game/004F5AF8.c	272	main:.text:004F5AF8:272,frontbin:.text
 func_L00_0077B2B8	src/pal/overlays/l00_multiplayer_menu/L00_0077B2B8.c	272	level_00:.text:0077B2B8:272	deferred:overlay-no-us-place
 func_L01_00427880	src/pal/overlays/shared/L01_00427880.c	272	level_01:.text:00427880:272	deferred:overlay-no-us-place
 func_0011C2D8	src/pal/core/0011C2D8.c	268	main:core.text:0011C2D8:268	exact
-func_00407250	src/pal/game/00407250.c	268	main:.text:00407250:268,frontbin:.text:00406FD0:268	deferred:us-no-place
-func_00409618	src/pal/game/00409540.c	268	main:.text:00409618:268,frontbin:.text:00409398:268	deferred:us-no-place
-func_00410090	src/pal/game/00410008.c	268	main:.text:00410090:268,frontbin:.text:0040FE10:268	deferred:us-no-place
+func_00407250	src/pal/game/00407250.c	268	main:.text:00407250:268,frontbin:.text:00406FD0:268	deferred:interior-confirmed
+func_00409618	src/pal/game/00409540.c	268	main:.text:00409618:268,frontbin:.text:00409398:268	deferred:interior-confirmed
+func_00410090	src/pal/game/00410008.c	268	main:.text:00410090:268,frontbin:.text:0040FE10:268	deferred:interior-confirmed
 func_00429F80	src/pal/game/00429F80.c	268	main:.text:00429F80:268,frontbin:.text:00429D00:268	deferred:us-no-place
 func_0048CDE8	src/pal/game/0048CDE8.c	268	main:.text:0048CDE8:268,frontbin:.text:0048C6A8:268	deferred:us-no-place
 func_004ABCE8	src/pal/game/004ABCE8.c	268	main:.text:004ABCE8:268,frontbin:.text:004AB5A8:268	deferred:us-no-place
@@ -627,7 +627,7 @@ func_01ED7B80	src/pal/net/01ED7B80.c	260	main:net.text:01ED7B80:260	tried:COMPIL
 func_L01_00493FB8	src/pal/overlays/shared/L01_00493FB8.c	260	level_01:.text:00493FB8:260	deferred:overlay-no-us-place
 func_L01_004C3B60	src/pal/overlays/l01_dreadzone_station/L01_004C3B60.c	260	level_01:.text:004C3B60:260	deferred:overlay-no-us-place
 func_001504B0	src/pal/core/001504B0.c	256	main:core.text:001504B0:256	exact
-func_00403770	src/pal/game/004036B0.c	256	main:.text:00403770:256,frontbin:.text:004034F0:256	deferred:us-no-place
+func_00403770	src/pal/game/004036B0.c	256	main:.text:00403770:256,frontbin:.text:004034F0:256	deferred:interior-confirmed
 func_00452DC0	src/pal/game/00452DC0.c	256	main:.text:00452DC0:256,frontbin:.text:00452668:256	deferred:us-no-place
 func_0047F640	src/pal/game/0047F640.c	256	main:.text:0047F640:256,frontbin:.text:0047EF00:256	deferred:us-no-place
 func_00549610	src/pal/game/00549610.c	256	main:.text:00549610:256,frontbin:.text:00548F10:256	deferred:us-no-place
@@ -798,7 +798,7 @@ func_L15_004E5100	src/pal/overlays/l15_control_level/L15_004E5100.c	216	level_15
 func_00147810	src/pal/core/00147810.c	212	main:core.text:00147810:212	exact
 func_003FCAD8	src/pal/game/003FCAD8.c	212	main:.text:003FCAD8:212	tried:COMPILE
 func_00407E10	src/pal/game/00407E10.c	212	main:.text:00407E10:212	tried:COMPILE
-func_00409540	src/pal/game/00409540.c	212	main:.text:00409540:212,frontbin:.text:004092C0:212	deferred:us-no-place
+func_00409540	src/pal/game/00409540.c	212	main:.text:00409540:212,frontbin:.text:004092C0:212	deferred:interior-confirmed
 func_00447A00	src/pal/game/00447A00.c	212	main:.text:00447A00:212,frontbin:.text:004472A8:212	deferred:us-no-place
 func_0046BDA0	src/pal/game/0046BDA0.c	212	main:.text:0046BDA0:212,frontbin:.text:0046B660:212	deferred:us-no-place
 func_004C7F90	src/pal/game/004C7F90.c	212	main:.text:004C7F90:212,frontbin:.text:004C7850:212	deferred:us-no-place
@@ -876,7 +876,7 @@ func_L01_0044FDD8	src/pal/overlays/shared/L01_0044FDD8.c	196	level_01:.text:0044
 func_L01_004D4F30	src/pal/overlays/shared/L01_004D4F30.c	196	level_01:.text:004D4F30:196	deferred:overlay-no-us-place
 func_L41_0040E7C0	src/pal/overlays/l41_battledome_tower/L41_0040E7C0.c	196	level_41:.text:0040E7C0:196	deferred:overlay-no-us-place
 func_L41_00446FE8	src/pal/overlays/l41_battledome_tower/L41_00446FE8.c	196	level_41:.text:00446FE8:196	deferred:overlay-no-us-place
-func_004077A0	src/pal/game/004077A0.c	192	main:.text:004077A0:192,frontbin:.text:00407520:192	deferred:us-no-place
+func_004077A0	src/pal/game/004077A0.c	192	main:.text:004077A0:192,frontbin:.text:00407520:192	deferred:interior-confirmed
 func_004659C0	src/pal/game/004659C0.c	192	main:.text:004659C0:192,frontbin:.text:00465268:192	deferred:us-no-place
 func_004F0B38	src/pal/game/004F0B38.c	192	main:.text:004F0B38:192,frontbin:.text:004F0438:192	deferred:us-no-place
 func_01EEF8F4	src/pal/net/01EEF8F4.c	192	main:net.text:01EEF8F4:192	tried:COMPILE
@@ -887,7 +887,7 @@ func_L01_00533748	src/pal/overlays/l01_dreadzone_station/L01_00533748.c	192	leve
 func_001488B8	src/pal/core/001488B8.c	188	main:core.text:001488B8:188	exact
 func_003FC468	src/pal/game/003FC468.c	188	main:.text:003FC468:188	tried:COMPILE
 func_003FCA18	src/pal/game/003FCA18.c	188	main:.text:003FCA18:188	tried:COMPILE
-func_00409990	src/pal/game/00409540.c	188	main:.text:00409990:188,frontbin:.text:00409710:188	deferred:us-no-place
+func_00409990	src/pal/game/00409540.c	188	main:.text:00409990:188,frontbin:.text:00409710:188	deferred:interior-confirmed
 func_0040F000	src/pal/game/0040F000.c	188	main:.text:0040F000:188,frontbin:.text:0040ED80:188	deferred:us-no-place
 func_005146F8	src/pal/game/005146F8.c	188	main:.text:005146F8:188,frontbin:.text:00513FF8:188	deferred:us-no-place
 func_0054C820	src/pal/game/0054C820.c	188	main:.text:0054C820:188,frontbin:.text:0054C120:188	deferred:us-no-place
@@ -905,7 +905,7 @@ func_L00_00771360	src/pal/overlays/l00_multiplayer_menu/L00_00771360.c	188	level
 func_L01_005ACBE0	src/pal/overlays/shared/L01_005ACBE0.c	188	level_01:.text:005ACBE0:188	deferred:overlay-no-us-place
 func_L41_00447310	src/pal/overlays/l41_battledome_tower/L41_00447310.c	188	level_41:.text:00447310:188	deferred:overlay-no-us-place
 func_003FE2F8	src/pal/game/003FE2F8.c	184	main:.text:003FE2F8:184,frontbin:.text:003FE078:184	deferred:us-no-place
-func_00407860	src/pal/game/00407860.c	184	main:.text:00407860:184,frontbin:.text:004075E0:184	deferred:us-no-place
+func_00407860	src/pal/game/00407860.c	184	main:.text:00407860:184,frontbin:.text:004075E0:184	deferred:interior-confirmed
 func_00410A40	src/pal/game/00410A40.c	184	main:.text:00410A40:184,frontbin:.text:004107C0:184	exact
 func_0043AD58	src/pal/game/0043AD58.c	184	main:.text:0043AD58:184,frontbin:.text:0043A600:184	deferred:us-no-place
 func_0049A410	src/pal/game/0049A410.c	184	main:.text:0049A410:184,frontbin:.text:00499CD0:184	deferred:us-no-place
@@ -978,10 +978,10 @@ func_L00_006F45A8	src/pal/overlays/shared/L00_006F45A8.c	164	level_00:.text:006F
 func_L01_00501440	src/pal/overlays/shared/L01_00501440.c	164	level_01:.text:00501440:164	deferred:overlay-no-us-place
 func_L01_005BF498	src/pal/overlays/shared/L01_005BF498.c	164	level_01:.text:005BF498:164	deferred:overlay-no-us-place
 func_00137058__pal	src/pal/core/00137058.c	160	main:core.text:00137058:160	deferred:us-no-place
-func_003FC0F0	src/pal/game/003FC0F0.c	160	main:.text:003FC0F0:160,frontbin:.text:003FBE70:160	deferred:us-no-place
-func_003FC818	src/pal/game/003FC818.c	160	main:.text:003FC818:160,frontbin:.text:003FC598:160	deferred:us-no-place
-func_00403988	src/pal/game/004036B0.c	160	main:.text:00403988:160,frontbin:.text:00403708:160	deferred:us-no-place
-func_00409850	src/pal/game/00409540.c	160	main:.text:00409850:160,frontbin:.text:004095D0:160	deferred:us-no-place
+func_003FC0F0	src/pal/game/003FC0F0.c	160	main:.text:003FC0F0:160,frontbin:.text:003FBE70:160	deferred:interior-confirmed
+func_003FC818	src/pal/game/003FC818.c	160	main:.text:003FC818:160,frontbin:.text:003FC598:160	deferred:interior-confirmed
+func_00403988	src/pal/game/004036B0.c	160	main:.text:00403988:160,frontbin:.text:00403708:160	deferred:interior-confirmed
+func_00409850	src/pal/game/00409540.c	160	main:.text:00409850:160,frontbin:.text:004095D0:160	deferred:interior-confirmed
 func_00449A88	src/pal/game/00449A88.c	160	main:.text:00449A88:160,frontbin:.text:00449330:160	deferred:us-no-place
 func_004E3818	src/pal/game/004E3818.c	160	main:.text:004E3818:160,frontbin:.text:004E30D8:160	deferred:us-no-place
 func_01EC6150__pal	src/pal/net/01EC6150.c	160	main:net.text:01EC6150:160	tried:COMPILE
@@ -1010,7 +1010,7 @@ func_L00_0077A3E8	src/pal/overlays/l00_multiplayer_menu/L00_0077A3E8.c	156	level
 func_L01_004DB160	src/pal/overlays/shared/L01_004DB160.c	156	level_01:.text:004DB160:156	deferred:overlay-no-us-place
 func_00131850	src/pal/core/00131850.c	152	main:core.text:00131850:152	exact
 func_003F9088	src/pal/game/003F9088.c	152	main:.text:003F9088:152,frontbin:.text:003F8E08:152	tried:COMPILE
-func_004079D0	src/pal/game/004079D0.c	152	main:.text:004079D0:152,frontbin:.text:00407750:152	deferred:us-no-place
+func_004079D0	src/pal/game/004079D0.c	152	main:.text:004079D0:152,frontbin:.text:00407750:152	deferred:interior-confirmed
 func_00408A80	src/pal/game/00408A80.c	152	main:.text:00408A80:152,frontbin:.text:00408800:152	deferred:us-no-place
 func_004889C0	src/pal/game/004889C0.c	152	main:.text:004889C0:152,frontbin:.text:00488280:152	deferred:us-no-place
 func_01EB9880__pal	src/pal/net/01EB9880.c	152	main:net.text:01EB9880:152	tried:COMPILE
@@ -1204,7 +1204,7 @@ func_L01_003D4840	src/pal/overlays/shared/L01_003D47E0.c	104	level_01:.text:003D
 func_L01_00466FB0	src/pal/overlays/shared/L01_00466FB0.c	104	level_01:.text:00466FB0:104	deferred:overlay-no-us-place
 func_L01_004B8B90	src/pal/overlays/shared/L01_004B8B90.c	104	level_01:.text:004B8B90:104	deferred:overlay-no-us-place
 func_L05_004F4180	src/pal/overlays/l05_dark_cathedral/L05_004F4180.c	104	level_05:.text:004F4180:104	deferred:overlay-no-us-place
-func_00408608	src/pal/game/00408608.c	100	main:.text:00408608:100,frontbin:.text:00408388:100	deferred:us-no-place
+func_00408608	src/pal/game/00408608.c	100	main:.text:00408608:100,frontbin:.text:00408388:100	deferred:interior-confirmed
 func_004BB638	src/pal/game/004BB638.c	100	main:.text:004BB638:100,frontbin:.text:004BAEF8:100	deferred:us-no-place
 func_0054C650	src/pal/game/0054C650.c	100	main:.text:0054C650:100,frontbin:.text:0054BF50:100	deferred:us-no-place
 func_L00_0050CF78	src/pal/overlays/l00_multiplayer_menu/L00_0050CF78.c	100	level_00:.text:0050CF78:100	deferred:overlay-no-us-place
@@ -1491,7 +1491,7 @@ func_L05_004DD4D0	src/pal/overlays/l05_dark_cathedral/L05_004DD4D0.c	40	level_05
 func_L10_004D6DB8	src/pal/overlays/l10_torval_ruins/L10_004D6DB8.c	40	level_10:.text:004D6DB8:40	deferred:overlay-no-us-place
 func_L41_004469F8	src/pal/overlays/l41_battledome_tower/L41_004469F8.c	40	level_41:.text:004469F8:40	deferred:overlay-no-us-place
 func_0015ADA0	src/pal/core/0015ADA0.c	36	main:core.text:0015ADA0:36	deferred:us-no-place
-func_003FE3E8	src/pal/game/003FE2C8.c	36	main:.text:003FE3E8:36,frontbin:.text:003FE168:36	deferred:us-no-place
+func_003FE3E8	src/pal/game/003FE2C8.c	36	main:.text:003FE3E8:36,frontbin:.text:003FE168:36	deferred:interior-confirmed
 func_00408028	src/pal/game/00408028.c	36	main:.text:00408028:36	tried:COMPILE
 func_00429820	src/pal/game/00429820.c	36	main:.text:00429820:36,frontbin:.text:004295A0:36	deferred:us-no-place
 func_004A35E0	src/pal/game/004A35E0.c	36	main:.text:004A35E0:36,frontbin:.text:004A2EA0:36	deferred:us-no-place
@@ -1512,7 +1512,7 @@ func_L41_003BC668	src/pal/overlays/shared/L41_003BC668.c	36	level_41:.text:003BC
 func_003FDCC0	src/pal/game/003FDCC0.c	32	main:.text:003FDCC0:32	exact
 func_003FDD28	src/pal/game/003FDD28.c	32	main:.text:003FDD28:32	exact
 func_003FDE58	src/pal/game/003FDE58.c	32	main:.text:003FDE58:32	exact
-func_003FE4C8	src/pal/game/003FE2C8.c	32	main:.text:003FE4C8:32,frontbin:.text:003FE248:32	deferred:us-no-place
+func_003FE4C8	src/pal/game/003FE2C8.c	32	main:.text:003FE4C8:32,frontbin:.text:003FE248:32	deferred:interior-confirmed
 func_L00_004FE7A8	src/pal/overlays/l00_multiplayer_menu/L00_004FE770.c	32	level_00:.text:004FE7A8:32	deferred:overlay-no-us-place
 func_L00_00502400	src/pal/overlays/l00_multiplayer_menu/L00_00500AD0.c	32	level_00:.text:00502400:32	deferred:overlay-no-us-place
 func_L00_0051A1C0	src/pal/overlays/l00_multiplayer_menu/L00_00519EF0.c	32	level_00:.text:0051A1C0:32	deferred:overlay-no-us-place
@@ -1557,12 +1557,12 @@ func_L00_00554AE0	src/pal/overlays/l00_multiplayer_menu/L00_00554AE0.c	20	level_
 func_L00_0055AD40	src/pal/overlays/l00_multiplayer_menu/L00_0055AD40.c	20	level_00:.text:0055AD40:20	deferred:overlay-no-us-place
 func_L00_00741FE0	src/pal/overlays/l00_multiplayer_menu/L00_00741FE0.c	20	level_00:.text:00741FE0:20	deferred:overlay-no-us-place
 func_L01_005309D0	src/pal/overlays/shared/L01_005309D0.c	20	level_01:.text:005309D0:20	deferred:overlay-no-us-place
-func_003FD660	src/pal/game/003FD660.c	16	main:.text:003FD660:16,frontbin:.text:003FD3E0:16	deferred:interior-entry
+func_003FD660	src/pal/game/003FD660.c	16	main:.text:003FD660:16,frontbin:.text:003FD3E0:16	deferred:interior-confirmed
 func_003FDCE8	src/pal/game/003FDCE8.c	16	main:.text:003FDCE8:16	exact
 func_003FDD50	src/pal/game/003FDD50.c	16	main:.text:003FDD50:16	exact
 func_003FDDE8	src/pal/game/003FDDE8.c	16	main:.text:003FDDE8:16	exact
 func_003FDE80	src/pal/game/003FDE80.c	16	main:.text:003FDE80:16	exact
-func_003FE3D8	src/pal/game/003FE2C8.c	16	main:.text:003FE3D8:16,frontbin:.text:003FE158:16	deferred:us-no-place
+func_003FE3D8	src/pal/game/003FE2C8.c	16	main:.text:003FE3D8:16,frontbin:.text:003FE158:16	deferred:interior-confirmed
 func_00408430	src/pal/game/00408430.c	16	main:.text:00408430:16	exact
 func_004F16B8	src/pal/game/004F16B8.c	16	main:.text:004F16B8:16	deferred:us-no-place
 func_01EF587C__pal	src/pal/net/01EF587C.c	16	main:net.text:01EF587C:16	deferred:us-no-place
@@ -1593,8 +1593,8 @@ func_L00_0074EBD8	src/pal/overlays/l00_multiplayer_menu/L00_0074EBD8.c	12	level_
 func_L04_004993A0	src/pal/overlays/shared/L04_004993A0.c	12	level_04:.text:004993A0:12,level_13:.text:003FBCC8:12,level_41:.text:004549C8:12	deferred:overlay-no-us-place
 func_003FDCE0	src/pal/game/003FDCE0.c	8	main:.text:003FDCE0:8	exact
 func_003FDDE0	src/pal/game/003FDDE0.c	8	main:.text:003FDDE0:8	exact
-func_003FE240	src/pal/game/003FE240.c	8	main:.text:003FE240:8,frontbin:.text:003FDFC0:8	deferred:interior-entry
-func_003FE3D0	src/pal/game/003FE2C8.c	8	main:.text:003FE3D0:8,frontbin:.text:003FE150:8	deferred:us-no-place
+func_003FE240	src/pal/game/003FE240.c	8	main:.text:003FE240:8,frontbin:.text:003FDFC0:8	deferred:interior-confirmed
+func_003FE3D0	src/pal/game/003FE2C8.c	8	main:.text:003FE3D0:8,frontbin:.text:003FE150:8	deferred:interior-confirmed
 func_00437148	src/pal/game/00437148.c	8	main:.text:00437148:8,frontbin:.text:00436EC8:8	deferred:us-no-place
 func_00437158	src/pal/game/00437158.c	8	main:.text:00437158:8,frontbin:.text:00436ED8:8	deferred:us-no-place
 func_L00_004F7790	src/pal/overlays/l00_multiplayer_menu/L00_004F7710.c	8	level_00:.text:004F7790:8	deferred:overlay-no-us-place
