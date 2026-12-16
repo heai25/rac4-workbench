@@ -1631,7 +1631,8 @@ impl App {
                     jobs::note(&self.log, "pick a function in the Try tab or set the function switch");
                     return;
                 }
-                let c = self.py(vec!["tools/diff_func.py".to_string(), name], &format!("diff {name}"));
+                let label = format!("diff {name}");
+                let c = self.py(vec!["tools/diff_func.py".to_string(), name], &label);
                 self.run(c);
             }
             "checkfunc" => {
